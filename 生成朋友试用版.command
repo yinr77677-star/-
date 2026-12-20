@@ -1,4 +1,5 @@
 #!/bin/zsh
 set -eu
 cd -- "${0:A:h}"
-exec python3 -I -B scripts/package-trial.py
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+exec /usr/bin/make trial

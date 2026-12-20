@@ -10,8 +10,9 @@ import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
-OUT = HERE.parent.parent
-VERSION = "1.0.6"
+ROOT = HERE.parents[1]
+OUT = ROOT / "dist/macos"
+VERSION = (ROOT / "VERSION").read_text(encoding="utf8").strip()
 
 
 def configure(template, target, app_id, app_hash):
@@ -53,10 +54,9 @@ def main():
     if image.exists():
         raise SystemExit("朋友试用版安装包已存在，请先保留或移走旧版。")
     if not template.is_dir():
-        raise SystemExit("请把本机测试版“消息桥.app”放在 MessageBridge 源码文件夹旁边。")
-    local = OUT.parent / "work/dmg-venv/bin/dmgbuild"
-    builder = local if local.is_file() else shutil.which("dmgbuild")
-    if not builder:
+        raise SystemExit("请先在仓库根目录执行 make build。")
+    builder = ROOT / "build/macos/dmg/bin/dmgbuild"
+    if not builder.is_file():
         raise SystemExit("发布工具缺少 dmgbuild，请参见源码目录的 README.md。")
     if not sys.stdin.isatty():
         raise SystemExit("请在本机交互式终端运行发布工具。")

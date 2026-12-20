@@ -1,13 +1,13 @@
 #!/bin/bash
 # Build with macOS Command Line Tools from an already staged dual-architecture engine.
-# Usage: bash scripts/build-app.sh RUNTIME_DIR OUT_APP [WORK_DIR [APPLICATION_JSON]]
+# Usage: bash scripts/macos/build-app.sh RUNTIME_DIR OUT_APP [WORK_DIR [APPLICATION_JSON]]
 set -euo pipefail
 umask 022
 fail() { printf '%s\n' "$*" >&2; exit 1; }
 if [[ $# -lt 2 || $# -gt 4 || $2 != *.app ]]; then
     fail "Usage: $0 RUNTIME_DIR OUT_APP [WORK_DIR [APPLICATION_JSON]]"
 fi
-project=$(cd "$(dirname "$0")/.." && pwd -P)
+project=$(cd "$(dirname "$0")/../.." && pwd -P)
 runtime=$(cd "$1" && pwd -P)
 work=${3:-"${TMPDIR:-/tmp}/MessageBridge-build"}
 mkdir -p "$work" "$(dirname "$2")"
@@ -29,8 +29,8 @@ for cpu in "${architectures[@]}"; do
     /usr/bin/lipo "$helper/bridge" -verify_arch "$cpu"
 done
 [[ -f "$runtime/ENGINE-NOTICES.txt" ]] || fail "Missing ENGINE-NOTICES.txt"
-python3 -I -B "$project/scripts/verify-engine.py" --reminders-only "$runtime"
-[[ -f "$project/Sources/main.swift" ]] || fail "Missing Sources/main.swift"
+python3 -I -B "$project/scripts/macos/verify-engine.py" --reminders-only "$runtime"
+[[ -f "$project/clients/macos/Sources/main.swift" ]] || fail "Missing Sources/main.swift"
 if [[ $# -eq 4 && ! -f "$4" ]]; then
     fail "Missing application configuration: $4"
 fi
@@ -63,7 +63,7 @@ cat > "$contents/Info.plist" <<'PLIST'
     <key>CFBundleIconFile</key><string>AppIcon.icns</string>
     <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>1.0.6</string>
+    <key>CFBundleShortVersionString</key><string>VERSION</string>
     <key>CFBundleVersion</key><string>10</string>
     <key>LSMinimumSystemVersion</key><string>13.0</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
@@ -72,8 +72,9 @@ cat > "$contents/Info.plist" <<'PLIST'
 </dict>
 </plist>
 PLIST
+/usr/bin/plutil -replace CFBundleShortVersionString -string "$(cat "$project/VERSION")" "$contents/Info.plist"
 /usr/bin/plutil -lint "$contents/Info.plist" >/dev/null
-/usr/bin/install -m 644 "$project/Art/AppIcon.icns" "$contents/Resources/AppIcon.icns"
+/usr/bin/install -m 644 "$project/clients/macos/Art/AppIcon.icns" "$contents/Resources/AppIcon.icns"
 /usr/bin/install -m 644 "$runtime/ENGINE-NOTICES.txt" "$contents/Resources/ENGINE-NOTICES.txt"
 # Never discover a configuration from the source tree or from a prior bundle.
 if [[ $# -eq 4 ]]; then
@@ -95,7 +96,7 @@ for cpu in "${architectures[@]}"; do
     printf 'Compiling MessageBridge for %s\n' "$cpu"
     xcrun --sdk macosx swiftc -sdk "$sdk" -target "$cpu-apple-macosx13.0" \
         -module-name MessageBridge -module-cache-path "$module_cache" \
-        -O -whole-module-optimization "$project"/Sources/*.swift -o "$stage/$cpu"
+        -O -whole-module-optimization "$project"/clients/macos/Sources/*.swift -o "$stage/$cpu"
     /usr/bin/ditto --norsrc --noextattr --noacl "$runtime/$cpu" "$contents/Helpers/$cpu"
     # Apple reserves Helpers for code. Keep the engine's mixed data/library
     # tree intact under Resources and expose its expected relative location.

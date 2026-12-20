@@ -1,119 +1,58 @@
-# 消息桥 1.0.6 · macOS 隐私提醒版
+# 消息桥 · MessageBridge
 
-消息桥在 Mac 上监听 Telegram 新消息，通过企业微信群机器人发送一条简短提醒。请在 Telegram 查看原文。应用使用 SwiftUI / AppKit 和内置 Python 引擎，适用于 macOS 13 及以上。用户从 DMG 拖放安装即可使用，无需另外安装运行环境。
+一个在个人电脑上运行的 Telegram 消息提醒工具。客户端在本机登录、监听和过滤消息，向指定的企业微信群机器人发出「🔔 你有一条新消息」或「⭐ 你有一条新消息」。星标表示特别关注。群里能看到提醒、时间和频率，收不到聊天正文、照片、文件或发件人姓名。连接状态和测试通知另用固定文案。
 
-## 1.0.6 的隐私边界
+**当前版本 1.0.6。** 三端放在同一仓库，共用 Python 引擎。现在可以构建 macOS 客户端，另两端保留了开发入口。
 
-仅向已获授权的企业微信群发送提醒。主面板的「隐私提醒已开启」表示应用只会为每条符合条件的新消息生成一条提醒。通过「开始提醒」和「停止提醒」控制监听。长文本、图片、视频和文件都遵循相同规则，应用不提供全文转发选项。
+| 平台 | 状态 | 从哪里开始 |
+| --- | --- | --- |
+| macOS 13+，Apple Silicon / Intel | 已有 Swift 源码、双架构测试和 DMG 构建脚本 | [自己构建](docs/BUILD.md) · [源代码](clients/macos/Sources/) |
+| Windows 10 / 11 x64，Intel / AMD | 待实现 | [开发提示词](prompts/windows.md) · [预留目录](clients/windows/) |
+| Linux 桌面，建议先测 Ubuntu 24.04 LTS x86_64 | 待实现 | [开发提示词](prompts/linux.md) · [预留目录](clients/linux/) |
 
-| Telegram 新消息 | 发往企业微信群的内容 |
-|---|---|
-| 特别关注的人发来私聊或以个人身份在群里发言 | ⭐ 你有一条新消息 |
-| 其余消息，包括未选中的联系人、陌生人、本人、匿名发言和频道更新 | 🔔 你有一条新消息 |
+## 在 Mac 上自己构建
 
-引擎先执行消息保护与免打扰检查，特别关注不会绕过这些规则。通过过滤后，按实际发送者的个人 ID 匹配特别关注名单。转发消息使用当前发送者，不使用原作者。无法确认个人身份时使用普通提醒。两种提醒都不包含发送者昵称、账号 ID、对话类型、群名、频道名、转发来源、正文、链接、媒体说明或附件。
+准备一台 Apple Silicon Mac，安装 Rosetta、Xcode Command Line Tools 和带 pip 的 Python 3.10+。首次需要联网。解压工程或[恢复 Git 仓库](docs/GIT.md)，进入包含 `Makefile` 的 `MessageBridge` 文件夹。
 
-接收群成员仍能看到提醒到达时间，并能根据星标判断有特别关注的人发来了消息。请核对目标群和接收权限。精简文案不能保证通过企业微信或所在组织的审核。
+**双击「一键构建.command」**，或在该目录运行以下两条命令。
 
-**升级须知**　1.0.5 仍可能显示联系人昵称和对话类型，1.0.4 仍可能显示非联系人昵称，1.0.3 仍会转发聊天全文。请退出旧版应用，用 1.0.6 替换同名版本。应用标识和钥匙串服务不变，原有账号、Webhook、登录自启、代理和提醒偏好、历史日志与统计均保留。关闭窗口无法结束后台进程。请另外停止独立的旧版转发器、其他设备上的旧服务并关闭旧版自启。新版无法撤回已经发送的内容。
-
-## 特别关注
-
-从主面板右上角或菜单栏打开「特别关注」，搜索并勾选当前 Telegram 账号已添加的个人联系人，点「保存」生效或「取消」放弃修改。首次安装和从旧版升级都不会自动选人，最多可选 2,000 人。仅在此页面打开时加载联系人，排除本人、机器人及已注销账号。
-
-联系人姓名仅在内存中使用。所选个人 ID 随当前账号资料保存在本机钥匙串，不另建通讯录数据库。关闭应用会保留选择，退出登录会清除名单。改名和移出 Telegram 通讯录都不会自动取消关注。可在「已选」里按 ID 尾号核对「未列出的联系人」，取消勾选后保存。点「清空已选」也需要保存。
-
-### 主程序和引擎的本机管道
-
-以下命令通过标准输入输出的逐行 JSON 传输。联系人和所选 ID 只在本机主程序和内置引擎之间传递，不进入企业微信请求或运行日志。
-
-| 命令 | 参数与行为 |
-|---|---|
-| `run` | 可选的 `favorite_ids` 为正 Int64 数组，最多 2,000 项。旧配置缺省按空数组处理。 |
-| `set_favorites` | 在运行中的控制管道发送完整 `favorite_ids` 替换名单，空数组表示清空。无需重连，自动重连沿用最新名单。 |
-| `contacts` | 传入正 Int64 的 `request_id`。在线时复用现有会话。暂停监听时以单次命令附上 `expected_user_id`、会话、应用配置和代理参数，核实账号归属后查询，无需 Webhook。 |
-
-主程序通过 `request_id` 和当前账号的 `user_id` 核对每一批 `contacts` 事件。每批 `items` 最多 48 个联系人，只含整数 `id` 和经处理的 `name`。最后一批带 `done: true`，空名单返回空数组。查询失败用同一 `request_id` 的 `contacts_error` 事件报告。收到新消息时只匹配已保存的 ID，不查询通讯录。
-
-## 选择安装包
-
-- **本机测试** 使用目录旁的「消息桥.app」或「消息桥-1.0.6.dmg」。这份安装包不含应用凭据，只从当前用户钥匙串读取本机调试的 API ID 和 API Hash。仅限本机开发，请勿把本机版交给试用者。
-- **朋友试用** 由发布者使用本项目获准分发的应用凭据生成「消息桥-1.0.6-朋友试用.dmg」。试用者打开其中的「消息桥试用版.app」，使用自己的 Telegram 与群机器人地址。应用标识 app.messagebridge.mac.trial 与钥匙串服务均独立，不回退读取开发机配置。试用版不会继承本机版的个人登录、特别关注名单或提醒设置。
-- **正式分发** 需要复核上游授权和组件许可，补齐 Developer ID 签名、公证及目标设备测试。当前产物仅作本地签名，macOS 可能拦截来自互联网的未公证安装包。不要为安装而关闭系统安全机制。
-
-## 在这台开发机上生成朋友试用版
-
-1. 保持「消息桥.app」和本源码文件夹相邻。双击本目录中的「生成朋友试用版.command」，会打开发布者的终端。普通用户不运行这个工具。
-2. 确认应用归属和分发权限，按提示输入专用于此应用的 API ID 和 API Hash。工具不会自动读取本机测试凭据。不要使用他人借给你个人使用的密钥，也不要输入手机号、验证码或会话。
-3. 工具先核对模板版本，并在两个架构上运行 1.0.6 的离线隐私提醒规则自检，拒绝使用旧版引擎。然后在临时副本中加入这两个字段，设置试用版标识，重新签名并调用 `--check-trial` 自检后制作新 DMG。它不会改变本机测试包，不会自动上传或发送文件。只有朋友试用版 DMG 是面向收件人的安装包。
-
-客户端里包含的应用凭据可以被提取。请先核实 [Telegram API 条款](https://core.telegram.org/api/terms)，尤其是应用凭据、品牌标识及频道相关要求。申请入口为 [my.telegram.org](https://my.telegram.org)。
-
-## 从源码重建
-
-开发机需有 macOS、Xcode Command Line Tools、Python 3.10 或更高版本。通用包构建和试用包发布需要实际运行两个架构的引擎自检，请使用安装了 Rosetta 的 Apple Silicon Mac。已构建的应用在 Intel Mac 上使用原生 Intel 引擎。第一次下载构建工具和固定依赖需联网。进入源码根目录执行以下命令。
-
-```bash
-mkdir -p build dist
-python3 -m venv build/dmg
-build/dmg/bin/python -m pip install dmgbuild==1.6.7
-export ENGINE_BUILD_DIR="$PWD/build/toolchains"
-bash scripts/build-engine.sh "$PWD/build/runtime" all
-bash scripts/build-app.sh "$PWD/build/runtime" "$PWD/dist/消息桥.app" "$PWD/build/swift"
-bash scripts/build-dmg.sh "$PWD/dist/消息桥.app" "$PWD/dist/消息桥-1.0.6.dmg" "$PWD/build/dmg/bin/dmgbuild"
+```sh
+make doctor
+make release
 ```
 
-- 默认生成空白应用配置的本机开发包。若需在另一台开发机做本机测试，可运行 `python3 -I -B scripts/load-local-api.py "$PWD/dist/消息桥.app" "/受保护的本机配置路径"`。只读取 TELEGRAM_API_ID 和 TELEGRAM_API_HASH 两个键，通过管道导入本机钥匙串。已有配置不要放进源码、打包目录或版本管理。
-- 重建后使用发布者工具时，把生成的空白 App 放到源码目录旁边，并让 dmgbuild 位于 PATH，或配置本机的打包环境。也可直接为 build-app.sh 添加第 4 个参数，传入项目外的授权 JSON。只接受整数 api_id 和 32 位十六进制字符串 api_hash 两个字段，然后执行 build-dmg.sh。不要提交该 JSON。
-- 可执行文件为通用二进制。内置引擎按原生架构选择。构建脚本隔离收集引擎、解释器、证书和依赖，生成 ENGINE-NOTICES.txt。图标和安装背景的生成源在 Art 目录，构建直接使用已生成的图形文件。
+终端显示「本机版构建成功」后，打开 `dist/macos/`，里面有 `消息桥.app`、`消息桥-1.0.6.dmg` 和 `消息桥-使用指南.html`。构建不会替换「应用程序」中的旧版，测试无需账号或机器人。
 
-## 测试
+**本机包没有内置应用凭据。** 新电脑出现「等待应用配置」时，开发者按[本机联调](docs/BUILD.md#本机联调)导入自己的测试凭据。给朋友试用请按[发布指南](docs/RELEASE.md)另行打包。当前为本地签名，尚未做正式签名和公证。
 
-```bash
-for cpu in arm64 x86_64; do
-  "$ENGINE_BUILD_DIR/build-$cpu/bin/python" -I -B -m unittest discover -s engine -v
-  /usr/bin/arch "-$cpu" "$PWD/dist/消息桥.app/Contents/MacOS/MessageBridge" --check-engine
-done
-python3 -I -B scripts/verify-engine.py --reminders-only "$PWD/dist/消息桥.app/Contents/Helpers"
-swiftc -target arm64-apple-macos13 -module-cache-path "$PWD/build/SwiftCache" Sources/{BridgeModel,Dashboard,FavoritesView,Journal,Onboarding,Services,ConnectionGuard,GuardAlerts,ProtectionView,Mihomo}.swift Tests/*.swift -o build/view-tests
-build/view-tests
-codesign --verify --deep --strict "$PWD/dist/消息桥.app"
-hdiutil verify "$PWD/dist/消息桥-1.0.6.dmg"
-```
+| 我想做什么 | 命令 |
+| --- | --- |
+| 看所有命令 / 只安装依赖 | `make help` / `make setup` |
+| 跑离线测试 | `make test` 或双击「一键测试.command」 |
+| 单独构建 App / 连同 DMG 一起构建 | `make build` / `make dmg` |
+| 检查源码中是否混入本机资料 | `make check` |
 
-在构建引擎、组装 App、生成朋友试用版和制作 DMG 时，脚本自动运行离线隐私提醒规则自检。引擎的 `--check-reminder-privacy` 必须返回 `{"event":"reminder_privacy","ok":true,"policy":3}`。只通过旧版自检或常规 `--check-engine` 检查无法满足 1.0.6 的要求。
+## 换到 Windows 或 Linux 接着做
 
-测试推送时使用模拟 Webhook 和虚构的 Telegram 事件。逐字核对普通和星标两种提醒，覆盖私聊、群聊、转发、长文本、媒体、频道、匿名和本人消息。验证空名单、修改与清空、改名、同名不同账号、重连、联系人分批加载及异常处理。确认已过滤的消息不会触发推送，日志不含昵称、特别关注名单、消息正文或凭据。
+把完整工程 ZIP 解压到目标电脑。需要保留所有提交和标签时，用 Git 克隆同目录交付的 `.bundle`，步骤见 [Git 指南](docs/GIT.md)。在 Codex 打开**整个项目根目录**，按系统复制下面对应的一句话。
 
-界面测试在 Apple Silicon 上执行，Intel 开发机请将 swiftc 的目标改为 x86_64-apple-macos13。为 view-tests 添加 AppIcon.icns 路径和已有预览目录，即可离线渲染各步骤。二维码为虚构内容。已配置应用凭据的本机可在获得网络授权后使用主程序的 `--check-qr`，只验证临时二维码生成，不登录账号，也不打印二维码。
+**Windows**
 
-## 连接保护
+> 请阅读 AGENTS.md，执行 prompts/windows.md，在本机完成 Windows 客户端、测试及安装包，沿用已有进度并汇报实际通过和未验证的项目。
 
-监听期间每 10 秒发送 Telegram 会话状态请求，8 秒超时。Swift 使用独立计时器监测引擎长时间无响应，区分断网、代理问题、服务限流、会话失效和机器人拒收。仅网络类故障进入自动切换流程。主界面与菜单栏提供保护设置。首次安装默认开启「Mac 运行状态通知」，「自动切换节点」和「企业微信群运行状态通知」需手动开启。关闭群运行状态通知不影响新消息提醒。偏好按本机账号隔离，不打入安装包。
+**Linux**
 
-仅连接本机 Clash Verge 的 Unix Socket，检查规则模式、本机混合端口、末条 MATCH 规则及所指的手动策略组。使用当前订阅中的候选节点，每批最多 12 个、4 路并发，初测访问 Telegram 官网。每次写入前重新确认组与原选择，最多尝试 3 个节点。Telegram 会话重新验证成功后保留新节点。失败时尽力回到原选择，每 60 秒再试。控制接口分别执行检查和选择，没有原子比较交换，手动改动与写入完全同时发生时可能存在竞争。恢复原节点失败会明确提示。停止提醒会取消尚未执行的任务，不改回已成功启用的新节点。
+> 请阅读 AGENTS.md，执行 prompts/linux.md，在本机完成 Linux 客户端、测试及安装包，沿用已有进度并汇报实际通过和未验证的项目。
 
-企业微信中的消息提醒、运行状态通知及测试消息均不显示 Telegram 字样。群告警使用独立工作进程和固定模板，不使用个人登录会话或聊天消息。时长按实际中断时间显示。Mac 本机保留平台名称与诊断信息，群内不显示代理节点、IP、线路名称、延迟或技术错误详情。
+建议分别使用 `feature/windows`、`feature/linux` 分支，在各自系统编译。两端的 `make windows` 和 `make linux` 目前会提示开发入口并返回非零状态。开发者可按[功能验收单](docs/PORTING.md)逐项对照 Mac 版。
 
-| 事件 | 企业微信群文案示例 |
-|---|---|
-| 连接中断 | ⚠️ 消息桥连接中断<br>已断开 30 秒，正在尝试重新连接。 |
-| 连接恢复 | ✅ 消息桥已恢复<br>本次中断 48 秒，消息提醒已恢复。 |
-| 离线汇总 | ✅ 消息桥已恢复<br>此前中断 48 秒，消息提醒已恢复。 |
-| 登录异常 | ⚠️ 登录状态异常<br>请打开消息桥重新登录。 |
-| 请求频率受限 | ⚠️ 消息提醒暂时受限<br>请稍后再试。 |
-| 服务异常 | ⚠️ 消息提醒服务异常<br>请打开消息桥检查运行状态。 |
-| 手动发送测试消息 | ✅ 消息桥连接成功<br>消息提醒服务已就绪。 |
+## 仓库导航
 
-日志只留预定义事件和数值，不写节点名称。通知中心授权、专注模式、本机网络和机器人状态会影响通知送达。应用退出、整机睡眠或停电时无法主动监测。离线测试用可控时钟和虚拟代理，验证自动切换、回退、手动优先、告警去重和离线汇总，不会更改真实代理或发送消息。
+| 想了解的内容 | 入口 |
+| --- | --- |
+| 每个目录是什么，改功能要找哪个文件 | [完整目录说明](docs/DIRECTORY.md) · [架构](docs/ARCHITECTURE.md) |
+| 消息过滤、提醒规则和客户端通信 | [共用引擎](engine/bridge.py) · [进程协议](docs/PROTOCOL.md) |
+| 如何测试、定位问题和发布 | [测试](docs/TESTING.md) · [排障](docs/TROUBLESHOOTING.md) · [发布](docs/RELEASE.md) |
+| 如何开分支、备份、恢复、保护隐私 | [协作](CONTRIBUTING.md) · [Git](docs/GIT.md) · [隐私](SECURITY.md) · [变更记录](CHANGELOG.md) |
 
-## 实现说明
-
-- 在主界面或菜单栏打开「运行日志」。日志按当前 Mac 用户、应用和 Telegram 账号隔离，保留最近 200 条，退出账号时清除。只持久化事件枚举、时间、随机标识及有限的诊断数值。禁止把引擎原始数据、服务端错误描述、URL、凭据、发送者昵称、特别关注名单或消息正文写入日志。
-- 「今日提醒」统计成功送达的消息提醒，「今日失败」统计失败次数，「最近送达」记录最后一次成功时间。测试消息、连接告警和已跳过的消息不计入统计。升级保留历史记录和当日已有计数。
-- 主进程管理菜单栏、钥匙串、设置、统计和防休眠。使用 SMAppService 注册登录项。关闭主窗口后主进程仍运行，退出应用会结束监听。后台常驻期间监督引擎异常退出并延迟重建。若整个应用被强制退出，需要重开或等待下一次登录自启。
-- 引擎按操作通过标准输入输出传输逐行 JSON，没有本机 HTTP 端口。会话使用内存 StringSession，通过钥匙串恢复，凭据不通过命令行参数传递。引擎收到停止指令或管道关闭会断开。切换账号需要先结束当前会话。
-- 默认跳过免打扰对话。启用该过滤后，免打扰状态无法确定时也会跳过。跳过未加入的群、官方登录和安全通知、服务消息、受保护内容、限时媒体及设置自动删除期限的消息。超时不盲目重发，断线不保证补发。
-- Swift 使用系统代理设置及手动设置。自动模式识别常规 SOCKS5 / HTTP 端口。当前不支持 PAC 和认证代理。企业微信走系统网络，未使用应用内配置的 Telegram 代理。
-- 原项目参考 [feassh/telegram-forwarder](https://github.com/feassh/telegram-forwarder)，其 README 标注 MIT，所检出的版本未见独立 LICENSE。独立实现了登录、协议、消息过滤和推送流程。第三方组件声明在应用的 Contents/Resources/ENGINE-NOTICES.txt。
-
+Git 标签 `v1.0.6` 保存原始试用源码，`repo-1.0.6` 保存本次整理后的工程。后续开发从整理版开始。

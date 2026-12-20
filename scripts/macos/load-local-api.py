@@ -1,5 +1,5 @@
 """Copy only the two application fields from an existing config to local Keychain.
-Usage: python3 scripts/load-local-api.py /path/to/消息桥.app /path/to/local-config
+Usage: python3 scripts/macos/load-local-api.py /path/to/消息桥.app /path/to/local-config
 Never embeds anything in a bundle. Never copies login data.
 """
 import json

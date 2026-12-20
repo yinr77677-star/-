@@ -1,4 +1,4 @@
-"""Offline tests. Run: python -B -m unittest discover -s engine -v"""
+"""Offline tests. Run: python -I -B scripts/test-engine.py"""
 import asyncio
 from datetime import datetime, timedelta, timezone
 import json

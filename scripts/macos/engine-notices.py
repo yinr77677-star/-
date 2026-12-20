@@ -28,8 +28,12 @@ def notices(build):
     yield (Path(sys.base_prefix) / "lib/python3.13/LICENSE.txt").read_text()
     tar = build / "python-licenses.tar.gz"
     if not tar.exists():
+        partial = tar.with_suffix(".part")
         subprocess.run(["/usr/bin/curl", "-fsSL", "--retry", "2", "--max-time", "90",
-                        ARCHIVE, "-o", str(tar)], check=True)
+                        ARCHIVE, "-o", str(partial)], check=True)
+        if hashlib.sha256(partial.read_bytes()).hexdigest() != DIGEST:
+            raise SystemExit("Unexpected download. Verify the pinned Python license archive.")
+        partial.replace(tar)
     if hashlib.sha256(tar.read_bytes()).hexdigest() != DIGEST:
         raise SystemExit("Unexpected Python license archive digest. Verify the pinned upstream source.")
     yield "Python Build Standalone\nhttps://github.com/astral-sh/python-build-standalone/tree/" + REVISION

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Usage: bash scripts/build-dmg.sh "/path/消息桥.app" "/path/消息桥.dmg" [dmgbuild]
+# Usage: bash scripts/macos/build-dmg.sh "/path/消息桥.app" "/path/消息桥.dmg" [dmgbuild]
 # Install the build dependency in a virtual environment with pip install dmgbuild==1.6.7.
 set -euo pipefail
 
@@ -11,7 +11,7 @@ app=$1
 output=$2
 builder=${3:-dmgbuild}
 scripts=$(cd "$(dirname "$0")" && pwd -P)
-art="$scripts/../Art"
+art="$scripts/../../clients/macos/Art"
 
 if [[ ! -f "$app/Contents/Info.plist" ]]; then
     echo "Missing application metadata in $app" >&2
@@ -31,6 +31,10 @@ python3 -I -B "$scripts/verify-engine.py" --reminders-only "$app/Contents/Helper
 mkdir -p "$(dirname "$output")"
 volume="消息桥"
 if [[ "$(basename "$app")" == "消息桥试用版.app" ]]; then volume="消息桥试用版"; fi
-"$builder" -s "$scripts/dmg-settings.py" -D "app=$app" -D "art=$art" "$volume" "$output"
-/usr/bin/hdiutil verify -quiet "$output"
+# Publish only a verified image, including on repeat builds.
+stage=$(mktemp -d "$(dirname "$output")/.dmg.XXXXXXXX")
+trap 'rm -rf "$stage"' EXIT
+"$builder" -s "$scripts/dmg-settings.py" -D "app=$app" -D "art=$art" "$volume" "$stage/new.dmg"
+/usr/bin/hdiutil verify -quiet "$stage/new.dmg"
+mv -f "$stage/new.dmg" "$output"
 printf 'Verified %s\n' "$output"
