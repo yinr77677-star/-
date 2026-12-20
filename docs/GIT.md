@@ -63,3 +63,35 @@ git bundle verify ../MessageBridge-next.bundle
 ```
 
 bundle 不包含未提交文件、被忽略的本地凭据或安装环境。历史中的误提交仍可能随归档外发，导出前应检查历史。
+
+## 不用远程仓库，怎样把两台电脑的进度合回来
+
+1. 在两台目标电脑分别克隆同一个交付 bundle。用 `git config user.name` 和 `git config user.email` 确认提交身份。归档中的初始提交使用项目署名。若要设置自己的署名，请仅在对应仓库使用 `git config --local` 配置。
+2. 在 Windows 副本执行 `git checkout -b feature/windows`，Linux 副本执行 `git checkout -b feature/linux`。已有分支时去掉 `-b`。各自按[协作说明](../CONTRIBUTING.md)检查并提交改动。
+3. 在 Windows 仓库根目录执行下方命令，生成可单独交接的分支归档。Linux 将 `windows` 换成 `linux`。归档名已存在时换一个新文件名。
+
+```sh
+git bundle create ../windows-work.bundle refs/heads/feature/windows
+git bundle verify ../windows-work.bundle
+```
+
+4. 把归档放在 Mac 主仓库的上一级。以下命令导入到一个新分支并比较改动，保留主分支原样。只接收来源可信的归档。
+
+```sh
+git bundle verify ../windows-work.bundle
+git fetch ../windows-work.bundle refs/heads/feature/windows:refs/heads/review/windows
+git log --oneline main..review/windows
+git diff --stat main...review/windows
+git diff main...review/windows -- engine scripts README.md Makefile
+```
+
+同样导入 Linux 分支。检查所有文件、确认两边的测试记录后，可在干净的 `main` 上新建 `integration/desktop`，依次合并 `review/windows`、`review/linux`。共享引擎、协议和构建入口如有冲突，需要同时保留三端行为。合并后在各原生平台重测，通过后再合入 `main`。
+
+## 只导出当前源码
+
+提交并核对 `git status --short` 后执行以下命令。Git 仅导出当前提交的文件，不会包含工作目录里的构建缓存。已提交的敏感信息仍会进入 ZIP，导出前需复核。
+
+```sh
+python3 -I -B scripts/check-repo.py --staged
+git archive --format=zip --prefix=MessageBridge/ --output=../MessageBridge-next.zip HEAD
+```
