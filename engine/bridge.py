@@ -1,14 +1,25 @@
 """MessageBridge's one-operation worker. Only the owning app may read these pipes."""
 from __future__ import annotations
 
+import sys
+
+# Controller probes do not need to start a Telegram client or load a session.
+if __name__ == "__main__" and sys.argv[1:] == ["--controller"]:
+    if not getattr(sys, "frozen", False):
+        from pathlib import Path
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from proxy_control import main as controller_main
+    sys.exit(controller_main())
+
 import asyncio
+import os
+import threading
 import contextlib
 import json
 import logging
 import re
 import signal
 import ssl
-import sys
 import time
 import unicodedata
 import warnings
@@ -91,7 +102,7 @@ def make_client(config):
             raise Problem("auth", "未找到有效的 Telegram 登录信息，请重新扫码。") from None
     return TelegramClient(
         session, api_id, api_hash, proxy=proxy_settings(config.get("proxy")),
-        device_model="MessageBridge · Mac", app_version="1.0.6",
+        device_model="MessageBridge · " + {"darwin": "Mac", "win32": "Windows"}.get(sys.platform, "Linux"), app_version="1.0.6",
         connection_retries=2, retry_delay=1, request_retries=2,
         timeout=10, auto_reconnect=True, flood_sleep_threshold=0,
         raise_last_call_error=True,
@@ -581,7 +592,59 @@ async def serve(reader):
         await asyncio.gather(job, commands, return_exceptions=True)
 
 
+class WindowsPipe:
+    """Anonymous pipes do not support the Unix event-loop APIs on Windows.
+
+    A demand-driven daemon reads one bounded line at a time, without holding
+    Python's stdin lock or blocking interpreter shutdown if a job finishes first.
+    """
+    def __init__(self, fd):
+        self.fd = fd
+        self.pending = bytearray()
+
+    def _read(self):
+        while b"\n" not in self.pending:
+            block = os.read(self.fd, 4096)
+            if not block:
+                break
+            self.pending.extend(block)
+            if len(self.pending) > 65536 and b"\n" not in self.pending:
+                raise ValueError("oversized line")
+        line, end, self.pending = self.pending.partition(b"\n")
+        if len(line) > 65535:
+            raise ValueError("oversized line")
+        return bytes(line + end)
+
+    async def readline(self):
+        loop = asyncio.get_running_loop()
+        future = loop.create_future()
+
+        def complete(line):
+            if not future.done():
+                if line is None:
+                    future.set_exception(Problem("config", "无法读取应用指令。"))
+                else:
+                    future.set_result(line)
+
+        def read():
+            try:
+                line = self._read()
+            except (OSError, ValueError):
+                line = None
+            with contextlib.suppress(RuntimeError):
+                loop.call_soon_threadsafe(complete, line)
+
+        threading.Thread(target=read, daemon=True).start()
+        return await future
+
+
 async def main():
+    if sys.platform == "win32":
+        import msvcrt
+        fd = sys.stdin.fileno()
+        msvcrt.setmode(fd, os.O_BINARY)
+        await serve(WindowsPipe(fd))
+        return
     loop = asyncio.get_running_loop()
     current = asyncio.current_task()
     for sig in (signal.SIGTERM, signal.SIGINT):

@@ -16,7 +16,7 @@ for cpu in arm64 x86_64; do
     # checkout, system site-packages, legacy virtual environment or user data.
     stage="$build/stage-$cpu"
     mkdir -p "$stage"
-    cp "$project/engine/bridge.py" "$stage/bridge.py"
+    cp "$project/engine/bridge.py" "$project/engine/proxy_control.py" "$stage/"
     (
         cd "$stage"
         export PYINSTALLER_CONFIG_DIR="$build/cache-pyi-$cpu"

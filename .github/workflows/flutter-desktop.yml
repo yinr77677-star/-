@@ -1,0 +1,95 @@
+name: Flutter Desktop
+on:
+  push:
+    branches: [feature/flutter-desktop]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  desktop:
+    name: ${{ matrix.platform }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux
+            os: ubuntu-24.04
+            ext: deb
+          - platform: windows
+            os: windows-2025
+            ext: exe
+          - platform: macos
+            os: macos-15
+            ext: dmg
+    runs-on: ${{ matrix.os }}
+    env:
+      FLUTTER_SUPPRESS_ANALYTICS: 'true'
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.13'
+      - name: Audit source
+        run: python -I -B scripts/check-repo.py --staged
+      - name: Desktop libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev libjsoncpp-dev libayatana-appindicator3-dev libnotify-dev liblzma-dev libstdc++-12-dev xvfb xauth dbus-x11
+      - name: Installer tools
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup --yes --no-progress
+          }
+      - name: Xcode and Intel compatibility
+        if: runner.os == 'macOS'
+        run: |
+          xcodebuild -version
+          /usr/bin/arch -x86_64 /usr/bin/uname -m
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+      - name: Locked Python dependencies
+        if: runner.os != 'macOS'
+        run: python -m pip install -r scripts/flutter/requirements.txt
+      - name: Engine prerequisites
+        if: runner.os == 'macOS'
+        run: python -m pip install -r engine/requirements.txt
+      - name: Engine offline tests
+        run: python -I -B scripts/test-engine.py
+      - name: Flutter dependencies
+        working-directory: clients/flutter
+        run: flutter pub get --enforce-lockfile
+      - name: Compile and package Linux
+        if: runner.os == 'Linux'
+        run: bash scripts/flutter/linux.sh
+      - name: Compile and package Windows
+        if: runner.os == 'Windows'
+        run: pwsh -NoProfile -File scripts/flutter/windows.ps1
+      - name: Compile and package macOS
+        if: runner.os == 'macOS'
+        run: bash scripts/flutter/macos.sh
+      - name: Static analysis
+        working-directory: clients/flutter
+        run: flutter analyze --no-pub
+      - name: Flutter tests
+        working-directory: clients/flutter
+        run: flutter test --no-pub --reporter expanded
+      - name: Upload unconfigured preview installer
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: messagebridge-${{ matrix.platform }}-${{ github.sha }}
+          path: dist/flutter/${{ matrix.platform }}/*.${{ matrix.ext }}
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0

@@ -10,7 +10,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 # 与 ZIP 模式共用。Git 环境下即使使用 git add -f 也会检查。
 GENERATED = set("""
-build dist out target bin obj venv __pycache__ .pytest_cache .mypy_cache
+build dist out target bin obj venv .dart_tool .pub-cache ephemeral pods .plugin_symlinks .symlinks __pycache__ .pytest_cache .mypy_cache
 .ruff_cache .build deriveddata xcuserdata .vs .vscode .idea
 """.split())
 BLOCKED = """
@@ -43,6 +43,8 @@ def check(path, read):
                 fnmatch.fnmatchcase(path.name.lower(), mask) for mask in BLOCKED))):
         return "本机资料或构建文件"
     data = read()
+    if path.suffix == ".ico" and data.startswith(b"\x00\x00\x01\x00"):
+        return
     if data.startswith(b"icns") and path.suffix == ".icns":
         return
     if data.startswith(b"\x89PNG\r\n\x1a\n") and path.suffix == ".png":
