@@ -69,6 +69,7 @@ extension _MonitorFlow on BridgeViewModel {
       throw const EngineFailure('config');
     }
     final route = await _resolve(proxy);
+    if (_closing) return;
     if (running) await _stop();
     await _pauseWorker();
     _route = route;

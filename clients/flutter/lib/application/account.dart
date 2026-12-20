@@ -12,6 +12,7 @@ extension _AccountFlow on BridgeViewModel {
     _changed();
     await _channel.stop();
     final proxy = await _resolve(this.proxy);
+    if (_closing) return;
     await _channel.start(
       {'cmd': 'login', ..._keys!.fields, 'proxy': proxy},
       _loginEvent,
@@ -181,13 +182,15 @@ extension _AccountFlow on BridgeViewModel {
     final profile = _account;
     if (profile == null) return;
     await _stop();
+    final route = await _resolve(proxy);
+    if (_closing) return;
     try {
       await _tasks.execute(
         {
           'cmd': 'logout',
           ..._keys!.fields,
           ...profile.session.credentials,
-          'proxy': await _resolve(proxy),
+          'proxy': route,
         },
         'logged_out',
         seconds: 100,

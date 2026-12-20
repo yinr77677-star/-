@@ -49,18 +49,13 @@ class AppRuntime {
         return [python, '-I', '-B', script];
       }
     }
-    final cpu = Abi.current() == Abi.macosArm64 ? 'arm64' : 'x86_64';
-    return [
-      p.join(
-        _root,
-        'engine',
-        ifMac(cpu),
-        Platform.isWindows ? 'bridge.exe' : 'bridge',
-      ),
-    ];
+    final engine = p.join(_root, 'engine');
+    if (Platform.isMacOS) {
+      final cpu = Abi.current() == Abi.macosArm64 ? 'arm64' : 'x86_64';
+      return [p.join(engine, cpu, 'bridge')];
+    }
+    return [p.join(engine, Platform.isWindows ? 'bridge.exe' : 'bridge')];
   }
-
-  String ifMac(String cpu) => Platform.isMacOS ? cpu : '';
 
   Future<AppKeys?> keys() async {
     final packaged = File(p.join(_root, 'Application.json'));

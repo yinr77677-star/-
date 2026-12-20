@@ -99,6 +99,10 @@ def scan(staged):
 
 
 def main():
+    # -I ignores PYTHONUTF8. Windows redirected output can default to CP1252.
+    if os.name == "nt":
+        for output in (sys.stdout, sys.stderr):
+            output.reconfigure(encoding="utf-8", errors="backslashreplace")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--staged", action="store_true", help="检查 Git 暂存区完整快照")
     args = parser.parse_args()

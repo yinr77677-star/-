@@ -2,16 +2,17 @@ name: Flutter Desktop
 on:
   push:
     branches: [feature/flutter-desktop]
+    paths-ignore: ['**.md', 'docs/**', 'prompts/**']
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: desktop-${{ github.ref }}
-  cancel-in-progress: false
 jobs:
   desktop:
     name: ${{ matrix.platform }}
     timeout-minutes: 45
+    concurrency:
+      group: desktop-${{ github.ref }}-${{ matrix.platform }}
+      cancel-in-progress: true
     strategy:
       fail-fast: false
       matrix:
@@ -23,7 +24,7 @@ jobs:
             os: windows-2025
             ext: exe
           - platform: macos
-            os: macos-15
+            os: macos-26
             ext: dmg
     runs-on: ${{ matrix.os }}
     env:
@@ -33,11 +34,12 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+      - id: python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
         with:
           python-version: '3.13'
       - name: Audit source
-        run: python -I -B scripts/check-repo.py --staged
+        run: python -X utf8 -I -B scripts/check-repo.py --staged
       - name: Desktop libraries
         if: runner.os == 'Linux'
         run: |
@@ -83,6 +85,8 @@ jobs:
         working-directory: clients/flutter
         run: flutter analyze --no-pub
       - name: Flutter tests
+        env:
+          MB_TEST_PYTHON: ${{ steps.python.outputs.python-path }}
         working-directory: clients/flutter
         run: flutter test --no-pub --reporter expanded
       - name: Upload unconfigured preview installer

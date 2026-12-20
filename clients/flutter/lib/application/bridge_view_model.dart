@@ -389,6 +389,7 @@ final class BridgeViewModel extends BridgePresenter {
     _guard.stop();
     _dayTimer?.cancel();
     _contacts?.cancel();
+    await Future.wait([_tasks.cancelAll(), _pauseWorker()]);
     await _lifecycle.run(() async {
       await _stop(preserveIntent: true);
       await _writes.idle;
