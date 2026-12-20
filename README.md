@@ -12,7 +12,7 @@
 
 ## 在 Mac 上自己构建
 
-准备一台 Apple Silicon Mac，安装 Rosetta、Xcode Command Line Tools 和带 pip 的 Python 3.10+。首次需要联网。解压工程或[恢复 Git 仓库](docs/GIT.md)，进入包含 `Makefile` 的 `MessageBridge` 文件夹。
+准备一台 Apple Silicon Mac，安装 Rosetta、Xcode Command Line Tools 和带 pip 的 Python 3.10+。首次需要联网。[从 GitHub 拉取源码](docs/GIT.md#从-github-开始开发)或解压工程，进入含 `Makefile` 的 `MessageBridge` 文件夹。
 
 **双击「一键构建.command」**，或在该目录运行以下两条命令。
 
@@ -34,7 +34,14 @@ make release
 
 ## 换到 Windows 或 Linux 接着做
 
-把完整工程 ZIP 解压到目标电脑。需要保留所有提交和标签时，用 Git 克隆同目录交付的 `.bundle`，步骤见 [Git 指南](docs/GIT.md)。在 Codex 打开**整个项目根目录**，按系统复制下面对应的一句话。
+安装 Git 后，在 Windows PowerShell 或 Linux 终端执行以下命令。末尾的 `MessageBridge` 指定本地目录名，避免使用只有一个短横线的仓库名。
+
+```sh
+git clone https://github.com/yinr77677-star/-.git MessageBridge
+cd MessageBridge
+```
+
+已克隆过的项目请按 [Git 指南](docs/GIT.md#从-github-开始开发)同步。用 Codex 打开**整个 MessageBridge 目录**，按系统复制下面对应的一句话。
 
 **Windows**
 
