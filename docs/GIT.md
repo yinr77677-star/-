@@ -4,7 +4,7 @@
 
 | 拿到的材料 | 怎么用 |
 | --- | --- |
-| [GitHub 仓库](https://github.com/yinr77677-star/-) | 在新电脑上克隆代码和标签，在独立分支开发。 |
+| [GitHub 仓库](https://github.com/yinr77677-star/MessageBridge) | 在新电脑上克隆代码和标签，在独立分支开发。 |
 | `MessageBridge/` 里有 `.git` | 在该目录执行 `git status -sb` 与 `git remote -v`，确认当前分支和远程地址。 |
 | `MessageBridge-1.0.6.bundle` | 包含交付时的提交和标签。换电脑、恢复历史或协作开发时建议使用。 |
 | `MessageBridge-1.0.6-完整工程.zip` | 解压进入项目目录即可按 [构建说明](BUILD.md) 操作。ZIP 没有 `.git`、提交或标签，不能运行 `--staged`。如需保留版本关系，先克隆 bundle，再逐项移入自己的改动。 |
@@ -13,10 +13,10 @@
 
 ## 从 GitHub 开始开发
 
-首次在 Mac、Windows PowerShell 或 Linux 终端执行以下命令。指定本地文件夹名 `MessageBridge`，避免使用短横线作为目录名。
+首次在 Mac、Windows PowerShell 或 Linux 终端执行以下命令。本页协作示例基于 Flutter 分支。历史归档只包含当时的项目。
 
 ```sh
-git clone https://github.com/yinr77677-star/-.git MessageBridge
+git clone --branch feature/flutter-desktop https://github.com/yinr77677-star/MessageBridge.git MessageBridge
 cd MessageBridge
 git status -sb
 git tag --list
@@ -25,9 +25,9 @@ git tag --list
 已克隆过时，在项目根目录确认 `git status --short` 无输出，先保存自己的改动。确认 `git remote get-url origin` 指向上述 GitHub 仓库，再执行以下命令。
 
 ```sh
-git checkout main
-git pull --ff-only origin main
 git fetch origin --tags
+git checkout feature/flutter-desktop
+git pull --ff-only origin feature/flutter-desktop
 ```
 
 第一次开发时只执行对应平台的一条命令。已存在的本地分支去掉 `-b`。如果远程分支已有进度，先用 `git fetch origin`，再用 `git checkout --track origin/feature/windows` 或相应的 Linux 分支接着做。

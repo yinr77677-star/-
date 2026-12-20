@@ -1,16 +1,18 @@
 # 测试指南
 
-所有命令在仓库根目录执行。先按[构建指南](BUILD.md)准备环境。自动测试使用虚构事件、模拟机器人和虚拟代理，不需要个人会话、真实 Webhook 或生产代理。首次安装工具和依赖可能联网。
+所有命令在仓库根目录执行。先按[开发指南](FLUTTER.md)准备环境。自动测试使用虚构事件、模拟机器人和虚拟代理，不需要个人会话、真实 Webhook 或生产代理。首次安装工具和依赖可能联网。
 
 ## 选择测试范围
 
 | 目的 | 命令 | 通过标准 |
 | --- | --- | --- |
-| 快速验证引擎逻辑 | 已安装 [引擎依赖](../engine/requirements.txt) 的 Python 环境运行 `python3 -I -B scripts/test-engine.py` | 1.0.6 基线共 34 项通过 |
-| 在 Mac 运行项目测试 | `make test` 或双击「一键测试.command」 | 分别检查 arm64、x86_64 的 Python 与 Swift 结果。两次 34 项表示同一套用例运行两遍 |
-| 核验交付文件 | `make release` 后执行下方检查 | 内置引擎、隐私策略、签名完整性、镜像校验均通过 |
+| 快速验证引擎逻辑 | 已安装 [引擎依赖](../engine/requirements.txt) 的 Python 环境运行 `python3 -I -B scripts/test-engine.py` | 全部通过 |
+| 三端 Flutter 客户端 | 按对应系统运行 `scripts/flutter/desktop.py test`，Mac 也可用 `make test` | Python 测试、Flutter 分析、界面、状态、进程通信及桌面服务测试通过 |
+| 三端安装包 | 同一脚本的 `build` 命令 | 对照 [构建说明](FLUTTER.md) 和 [桌面实测清单](PORTING.md) 分别记录结果 |
+| 原 Mac Swift 测试 | `make legacy-test` | 分别检查 arm64、x86_64 的 Python 与 Swift 结果 |
+| 核验原 Swift 交付文件 | `make legacy-macos` 后执行下方检查 | 内置引擎、隐私策略、签名完整性、镜像校验均通过 |
 
-开发机为安装了 Rosetta 的 Apple Silicon Mac。双架构测试覆盖转译运行的 Intel 程序，Intel 原生设备上的安装与启动仍需另测。Windows 和 Linux 客户端暂未实现，单独运行 Python 用例只能验证引擎。
+开发机为安装了 Rosetta 的 Apple Silicon Mac。双架构测试覆盖转译运行的 Intel 程序，Intel 原生设备上的安装与启动仍需另测。单独运行 Python 用例只能验证引擎。CI 不使用生产账号。
 
 ## 回归用例入口
 
@@ -25,7 +27,7 @@
 
 ## 复查最终应用和镜像
 
-以下命令适用于 1.0.6 本机版。可在自动构建失败时单独定位是哪一层出了问题。
+以下命令仅适用于原 Swift 1.0.6 本机版。可在自动构建失败时单独定位是哪一层出了问题。
 
 ```bash
 set -e

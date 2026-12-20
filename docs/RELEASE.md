@@ -1,10 +1,14 @@
 # macOS 构建与发布核查
 
-1.0.6 有本机开发包和朋友试用包两种产物。两者都使用本地临时签名。命令在仓库根目录运行，输出位于 `dist/macos/`。Windows 和 Linux 仅预留开发入口。
+当前三端安装包的打包、授权配置与分发规则见 [Flutter 开发指南](FLUTTER.md#配置与分发)。公开构建只供验证，发布前完成签名、公证、第三方许可核对及[桌面验收](PORTING.md)。
+
+## 原 Swift 1.0.6 本机和朋友试用包
+
+以下命令只针对原 Swift 客户端。产物位于 `dist/macos/`，使用本地临时签名。
 
 | 目的 | 操作 | 交付文件与身份 |
 | --- | --- | --- |
-| 本机验证 | `make release` 或双击「一键构建.command」 | `消息桥.app`、`消息桥-1.0.6.dmg`、`消息桥-使用指南.html`。标识 `app.messagebridge.mac`，应用凭据来自当前用户钥匙串。 |
+| 本机验证 | `make legacy-macos` | `消息桥.app`、`消息桥-1.0.6.dmg`、`消息桥-使用指南.html`。标识 `app.messagebridge.mac`，应用凭据来自当前用户钥匙串。 |
 | 小范围试用 | 本机版核验通过后，发布者运行 `make trial` 或双击「生成朋友试用版.command」 | `消息桥-1.0.6-朋友试用.dmg`，内含「消息桥试用版.app」。标识 `app.messagebridge.mac.trial`，独立钥匙串服务。 |
 | 正式对外发布 | 另外完成下方签名、公证与验收 | 本仓库未配置发布者证书、公证密钥或自动上传。 |
 
@@ -12,7 +16,7 @@
 
 - [ ] 用 `git status --short` 和 `git rev-parse HEAD` 核对待构建代码，按 [Git 说明](GIT.md)记录提交与标签。原始快照为 `v1.0.6`，跨平台目录整理版为 `repo-1.0.6`。下述命令适用于整理后的目录。
 - [ ] 将已发出的原 DMG 和摘要保存在仓库外有访问控制的归档中，避免与本次新产物混淆。相同显示版本的两次构建也应分别记录提交和摘要。
-- [ ] 按[构建指南](BUILD.md)准备工具，核对 `VERSION`、应用信息、使用指南和试用包版本一致。执行 `make test` 和[产物自检](TESTING.md)。检查应用内 `Contents/Resources/ENGINE-NOTICES.txt` 及相关许可。
+- [ ] 按[构建指南](BUILD.md)准备工具，核对 `VERSION`、应用信息、使用指南和试用包版本一致。执行 `make legacy-test` 和[产物自检](TESTING.md)。检查应用内 `Contents/Resources/ENGINE-NOTICES.txt` 及相关许可。
 
 ## 试用包的额外检查
 

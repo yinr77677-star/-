@@ -1,65 +1,48 @@
 # 消息桥 · MessageBridge
 
-一个在个人电脑上运行的 Telegram 消息提醒工具。客户端在本机登录、监听和过滤消息，向指定的企业微信群机器人发出「🔔 你有一条新消息」或「⭐ 你有一条新消息」。星标表示特别关注。群里能看到提醒、时间和频率，收不到聊天正文、照片、文件或发件人姓名。连接状态和测试通知另用固定文案。
+用自己的电脑监听 Telegram 新消息，在本机完成过滤和特别关注判断，通过 HTTPS Webhook 给企业微信群机器人发送提醒。普通消息显示「🔔 你有一条新消息」，特别关注显示「⭐ 你有一条新消息」。群成员可看到提醒时间、频率和星标，收不到原文、图片、文件、姓名、群名和账号 ID。
 
-**当前版本 1.0.6。** 三端放在同一仓库，共用 Python 引擎。现在可以构建 macOS 客户端，另两端保留了开发入口。
+**Flutter 桌面预览版 1.0.6** 使用一套 Dart 界面和业务逻辑，复用本地 Python 引擎。各平台的原生工具链分别生成安装包。旧版 Swift 客户端保留在 [clients/macos](clients/macos/)，与 Flutter 使用独立的登录和设置。
 
-| 平台 | 状态 | 从哪里开始 |
-| --- | --- | --- |
-| macOS 13+，Apple Silicon / Intel | 已有 Swift 源码、双架构测试和 DMG 构建脚本 | [自己构建](docs/BUILD.md) · [源代码](clients/macos/Sources/) |
-| Windows 10 / 11 x64，Intel / AMD | 待实现 | [开发提示词](prompts/windows.md) · [预留目录](clients/windows/) |
-| Linux 桌面，建议先测 Ubuntu 24.04 LTS x86_64 | 待实现 | [开发提示词](prompts/linux.md) · [预留目录](clients/linux/) |
+![消息桥主面板，演示账号和模拟数据](docs/flutter/dashboard.png)
 
-## 在 Mac 上自己构建
+[扫码页面](docs/flutter/login.png) · [深色模式](docs/flutter/dark.png) · [构建说明](docs/FLUTTER.md) · [CI 记录](https://github.com/yinr77677-star/MessageBridge/actions/workflows/flutter-desktop.yml?query=branch%3Afeature%2Fflutter-desktop)
 
-准备一台 Apple Silicon Mac，安装 Rosetta、Xcode Command Line Tools 和带 pip 的 Python 3.10+。首次需要联网。[从 GitHub 拉取源码](docs/GIT.md#从-github-开始开发)或解压工程，进入含 `Makefile` 的 `MessageBridge` 文件夹。
-
-**双击「一键构建.command」**，或在该目录运行以下两条命令。
+## 从 GitHub 开始
 
 ```sh
-make doctor
-make release
-```
-
-终端显示「本机版构建成功」后，打开 `dist/macos/`，里面有 `消息桥.app`、`消息桥-1.0.6.dmg` 和 `消息桥-使用指南.html`。构建不会替换「应用程序」中的旧版，测试无需账号或机器人。
-
-**本机包没有内置应用凭据。** 新电脑出现「等待应用配置」时，开发者按[本机联调](docs/BUILD.md#本机联调)导入自己的测试凭据。给朋友试用请按[发布指南](docs/RELEASE.md)另行打包。当前为本地签名，尚未做正式签名和公证。
-
-| 我想做什么 | 命令 |
-| --- | --- |
-| 看所有命令 / 只安装依赖 | `make help` / `make setup` |
-| 跑离线测试 | `make test` 或双击「一键测试.command」 |
-| 单独构建 App / 连同 DMG 一起构建 | `make build` / `make dmg` |
-| 检查源码中是否混入本机资料 | `make check` |
-
-## 换到 Windows 或 Linux 接着做
-
-安装 Git 后，在 Windows PowerShell 或 Linux 终端执行以下命令。末尾的 `MessageBridge` 指定本地目录名，避免使用只有一个短横线的仓库名。
-
-```sh
-git clone https://github.com/yinr77677-star/-.git MessageBridge
+git clone --branch feature/flutter-desktop https://github.com/yinr77677-star/MessageBridge.git
 cd MessageBridge
 ```
 
-已克隆过的项目请按 [Git 指南](docs/GIT.md#从-github-开始开发)同步。用 Codex 打开**整个 MessageBridge 目录**，按系统复制下面对应的一句话。
+在 Codex 打开整个 `MessageBridge` 目录。当前重构在 `feature/flutter-desktop` 分支，原版标签 `v1.0.6`、`repo-1.0.6` 可用于回查。
 
-**Windows**
+| 在目标系统构建 | 入口 | 成功时的产物 |
+| --- | --- | --- |
+| Apple Silicon Mac，完整 Xcode、Rosetta | `python3 scripts/flutter/desktop.py` | `dist/flutter/macos/` 下的通用 App 和 DMG |
+| Windows x64，Visual Studio C++、Inno Setup、PowerShell 7 | `py -3.13 scripts/flutter/desktop.py` | `dist/flutter/windows/` 下的 Setup.exe |
+| Ubuntu 24.04 x86_64，GTK 及桌面开发库 | `python3.13 scripts/flutter/desktop.py` | `dist/flutter/linux/` 下的 DEB |
 
-> 请阅读 AGENTS.md，执行 prompts/windows.md，在本机完成 Windows 客户端、测试及安装包，沿用已有进度并汇报实际通过和未验证的项目。
+三端均需 Flutter 3.50.3。第一次构建需要联网，脚本会先运行静态分析和测试。只跑测试时，在命令末尾加 `test`。安装包自带消息引擎与运行时，终端用户无需安装 Python 或 Flutter。各平台准备与排障见 [Flutter 开发指南](docs/FLUTTER.md)。
 
-**Linux**
+**公开构建不含应用凭据。** 看见「等待应用配置」时，请找发布者获取已配置的版本。开发者可按[凭据说明](docs/FLUTTER.md#配置与分发)在本机使用测试配置。请勿把个人会话、Webhook 或应用凭据提交到仓库。
 
-> 请阅读 AGENTS.md，执行 prompts/linux.md，在本机完成 Linux 客户端、测试及安装包，沿用已有进度并汇报实际通过和未验证的项目。
+## 使用顺序
 
-建议分别使用 `feature/windows`、`feature/linux` 分支，在各自系统编译。两端的 `make windows` 和 `make linux` 目前会提示开发入口并返回非零状态。开发者可按[功能验收单](docs/PORTING.md)逐项对照 Mac 版。
+1. 退出正在监听同一账号的旧版，避免收到两份提醒。打开电脑上的代理，按需指定 HTTP 或 SOCKS5 代理。
+2. 使用 Telegram 扫码，有两步验证时输入密码。首次使用 Flutter 版需重新登录。
+3. 填写自己的企业微信 Webhook，确认提醒范围后开启。点击「测试」会发送群里可见的固定测试消息。
+4. 可设置特别关注、免打扰过滤、登录启动、防休眠和连接保护。自动切换共用节点与群异常提醒默认关闭。
+5. 电脑需保持联网。关闭窗口后可从托盘重新打开，选择「停止提醒」会保留登录并释放防休眠。无可用托盘时从任务栏恢复窗口。
 
-## 仓库导航
+## 代码入口
 
-| 想了解的内容 | 入口 |
+| 目录 | 主要职责 |
 | --- | --- |
-| 每个目录是什么，改功能要找哪个文件 | [完整目录说明](docs/DIRECTORY.md) · [架构](docs/ARCHITECTURE.md) |
-| 消息过滤、提醒规则和客户端通信 | [共用引擎](engine/bridge.py) · [进程协议](docs/PROTOCOL.md) |
-| 如何测试、定位问题和发布 | [测试](docs/TESTING.md) · [排障](docs/TROUBLESHOOTING.md) · [发布](docs/RELEASE.md) |
-| 如何开分支、备份、恢复、保护隐私 | [协作](CONTRIBUTING.md) · [Git](docs/GIT.md) · [隐私](SECURITY.md) · [变更记录](CHANGELOG.md) |
+| [clients/flutter/lib/](clients/flutter/lib/) | 三端共用界面、ViewModel、数据、桌面服务和连接保护 |
+| [clients/flutter/test/](clients/flutter/test/) | 界面、状态、子进程协议、桌面服务、连接保护测试 |
+| [engine/](engine/) | Telethon 登录、监听、隐私过滤、投递、心跳和本机代理控制 |
+| [scripts/flutter/](scripts/flutter/) | 原生构建、打包、验证和可选的发布者配置 |
+| [.github/workflows/flutter-desktop.yml](.github/workflows/flutter-desktop.yml) | 三套原生 runner，并行构建无凭据预览包 |
 
-Git 标签 `v1.0.6` 保存原始试用源码，`repo-1.0.6` 保存本次整理后的工程。后续开发从整理版开始。
+[完整目录](docs/DIRECTORY.md) · [架构与流程](docs/ARCHITECTURE.md) · [进程协议](docs/PROTOCOL.md) · [平台验收](docs/PORTING.md) · [隐私规范](SECURITY.md) · [Git 协作](docs/GIT.md) · [变更记录](CHANGELOG.md)

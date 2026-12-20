@@ -1,11 +1,12 @@
 # 跨平台移植与验收
 
-当前只有 macOS 客户端可构建。以下是 Windows、Linux 要实现并验收的目标。分别在目标系统打开整个仓库，执行 [Windows 任务](../prompts/windows.md) 或 [Linux 任务](../prompts/linux.md)。两端可从同一提交分开开发，各自原生编译和打包。
+三端共用 [Flutter 客户端](../clients/flutter/) 及 [构建入口](FLUTTER.md)。以下是交付前的实测清单。原 Swift 源码用于对照行为。目标系统上可直接使用 [Windows 任务](../prompts/windows.md) 或 [Linux 任务](../prompts/linux.md)。
 
 ## 先读哪些代码
 
 | 目标 | 实现参照 |
 |---|---|
+| 当前 Flutter 实现 | [应用流程](../clients/flutter/lib/application/)、[桌面适配](../clients/flutter/lib/desktop/)、[连接保护](../clients/flutter/lib/guard/)、[离线测试](../clients/flutter/test/) |
 | 消息处理与进程边界 | [共享引擎](../engine/bridge.py)、[离线测试](../engine/tests/)、[通信协议](PROTOCOL.md) |
 | 登录、运行、暂停、注销、偏好 | [BridgeModel.swift](../clients/macos/Sources/BridgeModel.swift)、[Services.swift](../clients/macos/Sources/Services.swift) |
 | 引导、面板、选择联系人、保护开关 | [Mac 源码目录](../clients/macos/Sources/) 的 Onboarding、Dashboard、FavoritesView、ProtectionView |
@@ -13,6 +14,19 @@
 | 桌面集成与日志 | 同目录 main、Journal 及 [Mac 测试](../clients/macos/Tests/) |
 
 保留一份 Python 引擎。登录、联系人查询、消息过滤、星标判定、机器人投递和心跳在引擎完成。主程序负责界面、安全存储、进程管理、代理、通知和断线协调。新增平台适配按系统隔离，保持 Mac 行为和现有协议兼容。
+
+## 安装和升级验收
+
+每台测试机记录系统、架构、安装包 SHA-256、对应提交和测试时间。用独立测试账户在没有 Flutter 或 Python 的干净桌面环境验证。测试前备份原版，确认不会替换生产应用或接管旧会话。
+
+| 平台 | 要实际检查的内容 |
+| --- | --- |
+| macOS 13+ | Apple Silicon、真实 Intel 分别从 DMG 拖入安装，检查签名状态、Dock 重新唤起、钥匙串读写、通知和停止后释放电源请求 |
+| Windows 10 和 11 x64 | 两个系统各自执行 Setup，检查当前用户安装、快捷方式、中文路径、未安装开发工具时的运行库、自启开关、更新和卸载 |
+| Ubuntu 24.04 amd64 | 用系统包管理器安装 DEB，检查 X11 或 Wayland 桌面入口、密钥环锁定、无托盘回退、通知和电源管理支持 |
+
+- [ ] 无配置包应提示等待配置，未启动监听。授权测试包须用自己的账号扫码。
+- [ ] 在重复启动、正常退出、异常退出和升级时，确认不会出现两个活动监听进程。卸载前先关闭自动启动和完成注销，在检查残留进程与自启项后再记录结果。
 
 ## 用户操作验收
 

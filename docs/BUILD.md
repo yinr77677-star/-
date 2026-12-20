@@ -1,6 +1,6 @@
-# 从干净源码构建消息桥
+# 构建指南 · 历史 Swift 版
 
-本页覆盖 macOS 1.0.6。Windows 与 Linux 在各自桌面系统开发，见[移植指南](PORTING.md)。首次构建只需源代码、工具链和网络，不需要旧 App、登录会话或 API 凭据。
+**当前三端工程请直接阅读 [Flutter 开发指南](FLUTTER.md)。** 以下只用于复现原 Swift 客户端，自本次重构起 Make 入口已分开。
 
 ## 1. 准备开发机
 
@@ -17,18 +17,18 @@
 
 ```sh
 make doctor
-make release
+make legacy-macos
 ```
 
-也可以双击根目录的「一键构建.command」。它会自动切到正确目录并执行 `make release`。若解压工具丢失执行权限，在确认来源后直接用上方命令即可。两种入口都不会安装、启动客户端、接入真实账号或修改系统休眠设置。
+根目录的一键构建和测试已指向 Flutter。要使用旧版的单独目标，执行 `make -f scripts/macos/legacy.mk 目标`。
 
 1. `make check` 检查源码文件，`make doctor` 检查构建环境、引擎版本和直接依赖。
 2. `make setup` 在 `build/macos/` 安装 uv 0.14.0、两套 CPython 3.13.18 及各自的固定依赖。PyInstaller 6.22.3 在两端各自打包。dmgbuild 1.6.7 在独立的 arm64 环境中运行。
-3. `make test` 在每个架构跑同一套 34 项 Python 用例、引擎自检和 Swift 测试。Swift 测试改用 `clients/macos/Tests/main.swift` 作入口。首次编译模块缓存时终端可能暂时没有新输出。
-4. `make build` 从当前 `engine/bridge.py` 生成两个独立引擎，校验依赖、管道、隐私规则，合并两套 Swift 主程序。完成本地签名后分别用两种架构调用 `--check-engine`。
+3. `make legacy-test` 在每个架构跑同一套 Python 用例、引擎自检和 Swift 测试。Swift 测试改用 `clients/macos/Tests/main.swift` 作入口。首次编译模块缓存时终端可能暂时没有新输出。
+4. `make -f scripts/macos/legacy.mk build` 从当前 `engine/bridge.py` 生成两个独立引擎，校验依赖、管道、隐私规则，合并两套 Swift 主程序。完成本地签名后分别用两种架构调用 `--check-engine`。
 5. `make dmg` 校验签名、检查实际引擎、打包并核验镜像。`make guide` 用模板和 6 张示例图生成可离线阅读的 HTML。
 
-每步也可以单独执行。`make build` 和 `make dmg` 自动准备工具，单独调用时跳过完整回归测试。`make macos` 与 `make release` 相同。重复执行会重新生成同名本机产物，旧产物需要保留时先在外部归档。不要在同一个工作区同时跑两次构建。
+每步也可以单独执行。`make -f scripts/macos/legacy.mk build` 和 `make dmg` 自动准备工具，单独调用时跳过完整回归测试。重复执行会重新生成同名本机产物，旧产物需要保留时先在外部归档。不要在同一个工作区同时跑两次构建。
 
 ## 3. 找到产物
 
@@ -74,7 +74,7 @@ python3.13 -m venv .venv
 .venv/bin/python -I -B scripts/test-engine.py
 ```
 
-Windows 开发时在 PowerShell 中用以下命令建立基线。桌面端和 Windows 进程管道适配仍需按[开发提示词](../prompts/windows.md)完成，任何失败都要记录。
+Windows PowerShell 下只验证引擎时使用下列命令。完整桌面验证见 [Windows 任务](../prompts/windows.md)。
 
 ```powershell
 py -3.13 -m venv .venv
@@ -84,7 +84,7 @@ py -3.13 -m venv .venv
 
 ## 维护构建环境
 
-- `make clean` 只删除本项目的 `build/macos/`，包括 Python、工具、缓存和中间文件，保留 `dist/`、源码、Git 和钥匙串。移动已构建目录后如遇解释器路径错误，执行 `make clean` 再 `make release`。切勿把个人文件存进构建目录。
+- `make clean` 只删除本项目的 `build/macos/`，包括 Python、工具、缓存和中间文件，保留 `dist/`、源码、Git 和钥匙串。移动已构建目录后如遇解释器路径错误，执行 `make clean` 再 `make legacy-macos`。切勿把个人文件存进构建目录。
 - 更新 Python 依赖时，保持 [直接依赖](../engine/requirements.txt) 与 [Mac 全量清单](../scripts/macos/requirements-engine.txt) 版本一致。在干净目录重做双架构测试。制作 DMG 的依赖单独记录在[打包工具清单](../scripts/macos/requirements-dmg.txt)。
 - 修改产品版本时同步更新 `VERSION`、引擎的 `app_version`、指南模板、文档与两个应用的构建号。版本号用于命名镜像、写入应用元数据和验证试用模板。固定依赖版本方便复现构建流程，编译器、签名与磁盘映像元数据仍可能使两次输出的摘要不同。
 - 出错时先看终端第一条错误，对照[故障排查](TROUBLESHOOTING.md)。构建中断时，`dist/` 可能保留上一次成功生成的文件，不能只通过文件是否存在判断本次结果。

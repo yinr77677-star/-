@@ -1,8 +1,10 @@
 # 消息桥 · 桌面端与引擎协议
 
-以 [bridge.py](../engine/bridge.py) 的 `serve`、`perform`、`control` 和 [Mac 进程管理](../clients/macos/Sources/Services.swift) 为基准。两个新客户端共用同一协议，系统能力见[移植验收标准](PORTING.md)。
+以 [bridge.py](../engine/bridge.py) 的 `serve`、`perform`、`control` 和 [Flutter 管道](../clients/flutter/lib/data/engine.dart) 为基准，兼容[旧版 Mac 进程管理](../clients/macos/Sources/Services.swift)。系统能力见[验收标准](PORTING.md)。
 
 ## 进程生命周期
+
+常规监听在 Windows 用读取线程衔接事件循环，macOS 和 Linux 使用异步管道。按 UTF-8 解析字节，Windows 端不依赖系统代码页。
 
 - 主程序按绝对路径启动私有子进程，禁用 Shell。重定向 stdin 和 stdout，异步排空 stderr。每行一个 UTF-8 JSON 对象，无 BOM，以 LF 结束并立即刷新。接收兼容 CRLF、拆包、连续多行。单个写入队列，命令正文小于 60,000 字节，未成行接收缓存上限 128 KiB。原始管道内容不得写入日志。
 - 一个进程只接收一条首命令。保持输入端打开直到操作完成，提前 EOF 等同停止。成功依据对应事件，退出码 0 也可能已报告业务错误。一次只允许一个进程使用同一会话。更换进程时用代次隔离迟到事件。
@@ -61,3 +63,15 @@
 ```
 
 新消息另一种允许值仅为 `⭐ 你有一条新消息`。测试和状态通知分别复用 `TEST_REMINDER`、`alert_text`，不接受自由文本。`kind` 限 `down/up/summary/auth/flood/service`，`duration` 为 0–2147483647 整秒，`switched` 和 `auto` 为布尔值，`ms` 可省略或为 0–60000 整数。只有中断时长可进入动态文案。
+
+## 本机控制器单次命令
+
+[Flutter 适配器](../clients/flutter/lib/guard/mihomo_controller.dart) 以 `--controller` 单独启动同一工作程序。它从 stdin 读取单条 JSON，输出一条结果后退出。禁止向这个进程传入会话、Webhook 或用户消息。
+
+| `op` | 输入与行为 |
+| --- | --- |
+| `snapshot` | 指定本机代理 `port`，返回 `revision`、`selected`、`candidates` |
+| `test` | 要求端口和快照一致，`names` 最多 12 个，返回可用候选的延迟排序 |
+| `select` | 要求端口、版本、当前选择和目标均有效。`restore` 只用于恢复原选择。写入后读取新快照并核对 |
+
+控制器不可用、选择已变化或对端无法验证时取消当前操作。具体字段和接口限制以 [proxy_control.py](../engine/proxy_control.py) 为准。连接成功的最后依据为账号匹配的 `online` 事件。普通启动与退出无需代理控制权限。
