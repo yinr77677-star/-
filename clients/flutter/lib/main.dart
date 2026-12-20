@@ -12,7 +12,7 @@ import 'data/runtime.dart';
 import 'desktop/desktop.dart';
 import 'guard/connection_guard.dart';
 import 'ui/bridge_app.dart';
-import 'ui/contract.dart';
+import 'application/contract.dart';
 
 Future<void> main(List<String> arguments) async {
   WidgetsFlutterBinding.ensureInitialized();

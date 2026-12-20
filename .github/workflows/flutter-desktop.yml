@@ -24,7 +24,7 @@ jobs:
             os: windows-2025
             ext: exe
           - platform: macos
-            os: macos-26
+            os: macos-15
             ext: dmg
     runs-on: ${{ matrix.os }}
     env:
@@ -72,6 +72,9 @@ jobs:
       - name: Flutter dependencies
         working-directory: clients/flutter
         run: flutter pub get --enforce-lockfile
+      - name: Verify Dart formatting
+        working-directory: clients/flutter
+        run: dart format --output=none --set-exit-if-changed lib test
       - name: Compile and package Linux
         if: runner.os == 'Linux'
         run: bash scripts/flutter/linux.sh

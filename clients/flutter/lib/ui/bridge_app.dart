@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'common.dart';
-import 'contract.dart';
+import '../application/contract.dart';
 import 'dashboard.dart';
 import 'onboarding.dart';
 

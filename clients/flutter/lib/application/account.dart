@@ -1,7 +1,7 @@
 part of 'bridge_view_model.dart';
 
 extension _AccountFlow on BridgeViewModel {
-  Future<void> _beginLogin() async {
+  Future<void> _beginLogin({({Packet? route})? resolved}) async {
     if (_keys == null || _account != null || _closing) return;
     _passwordFinished();
     phase = BridgePhase.login;
@@ -11,7 +11,9 @@ extension _AccountFlow on BridgeViewModel {
     _note = '正在获取登录二维码…';
     _changed();
     await _channel.stop();
-    final proxy = await _resolve(this.proxy);
+    final proxy = resolved == null
+        ? await _resolve(this.proxy)
+        : resolved.route;
     if (_closing) return;
     await _channel.start(
       {'cmd': 'login', ..._keys!.fields, 'proxy': proxy},

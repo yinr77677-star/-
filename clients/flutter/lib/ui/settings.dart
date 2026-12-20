@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'common.dart';
-import 'contract.dart';
+import '../application/contract.dart';
 import 'secret_field.dart';
 
 Future<void> showWebhook(BuildContext context) => showDialog<void>(
@@ -83,6 +83,10 @@ class _WebhookFormState extends State<WebhookForm> with ViewAction {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
+              ),
+              TextButton(
+                onPressed: busy ? null : () => showProxy(context),
+                child: const Text('代理设置'),
               ),
               TextButton(
                 onPressed: busy ? null : _signOut,

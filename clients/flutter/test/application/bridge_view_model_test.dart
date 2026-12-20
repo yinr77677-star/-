@@ -9,7 +9,7 @@ import 'package:message_bridge/data/repository.dart';
 import 'package:message_bridge/data/runtime.dart';
 import 'package:message_bridge/desktop/desktop.dart';
 import 'package:message_bridge/guard/connection_guard.dart';
-import 'package:message_bridge/ui/contract.dart';
+import 'package:message_bridge/application/contract.dart';
 
 const _hook =
     'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=testing-only';
@@ -211,6 +211,9 @@ class _Fixture {
   final engine = _Engine();
   final desktop = _Desktop();
   final controller = _Controller();
+  bool proxyError = false;
+  bool useDirect = false;
+  Duration refreshInterval = const Duration(seconds: 6);
   late final repository = BridgeRepository(vault, preferences);
   BridgeViewModel? _current;
 
@@ -221,7 +224,11 @@ class _Fixture {
       loadKeys: () async => configured ? AppKeys(1, '0' * 32) : null,
       desktop: desktop,
       controller: controller,
-      detectProxy: () async => Map<String, dynamic>.from(_route),
+      detectProxy: () async {
+        if (proxyError) throw const FormatException();
+        return useDirect ? null : Map<String, dynamic>.from(_route);
+      },
+      proxyRefreshInterval: refreshInterval,
       hasNetwork: () async => true,
       onQuit: () async {},
     );
@@ -262,6 +269,68 @@ class _Fixture {
 }
 
 void main() {
+  test('invalid system proxy cannot keep a less strict filter alive', () async {
+    final f = _Fixture();
+    final vm = await f.ready(start: true);
+    await vm.setFilterMuted(false);
+    final old = f.engine.last('run');
+    expect(old.request['filter_muted'], isFalse);
+    f.proxyError = true;
+    await expectLater(vm.setFilterMuted(true), throwsA(isA<EngineFailure>()));
+    expect(vm.running, isFalse);
+    expect(vm.filterMuted, isTrue);
+    expect(old.stopped, isTrue);
+    expect(f.desktop.awake, isFalse);
+    f.proxyError = false;
+    await vm.start();
+    expect(f.engine.last('run').request['filter_muted'], isTrue);
+  });
+
+  test('storage failure does not enable proxy or group writes', () async {
+    final f = _Fixture();
+    final vm = await f.ready(start: true);
+    f.preferences.locked = true;
+    try {
+      await expectLater(
+        vm.saveProtection((
+          switchNode: true,
+          group: true,
+          desktop: true,
+          delay: 15,
+        )),
+        throwsA(isA<EngineFailure>()),
+      );
+      expect(vm.protection, defaultProtection);
+      await expectLater(
+        vm.setFilterMuted(false),
+        throwsA(isA<EngineFailure>()),
+      );
+      expect(vm.running, isFalse);
+      expect(f.engine.last('run').stopped, isTrue);
+      expect(vm.filterMuted, isTrue);
+    } finally {
+      f.preferences.locked = false;
+    }
+  });
+
+  test('automatic route change replaces only the current worker', () async {
+    final f = _Fixture()..refreshInterval = const Duration(milliseconds: 10);
+    final vm = await f.ready(start: true);
+    final old = f.engine.last('run');
+    f.useDirect = true;
+    for (var n = 0; n < 100 && !old.stopped; n++) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    await _settle();
+    expect(old.stopped, isTrue);
+    expect(f.engine.all('run').length, 2);
+    expect(f.engine.last('run').request['proxy'], isNull);
+    await vm.stop();
+    f.useDirect = false;
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    expect(f.engine.all('run').length, 2);
+  });
+
   test('missing keys show setup without starting the engine', () async {
     final f = _Fixture();
     final vm = await f.open(configured: false);

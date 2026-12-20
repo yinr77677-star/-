@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:message_bridge/ui/bridge_app.dart';
-import 'package:message_bridge/ui/contract.dart';
+import 'package:message_bridge/application/contract.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import 'fixture.dart';
@@ -139,6 +139,49 @@ void main() {
     expect(vm.status, BridgeStatus.online);
     await tap(tester, find.text('停止提醒'));
     expect(vm.running, isFalse);
+  });
+
+  testWidgets('proxy changes keep webhook draft and require consent to start', (
+    tester,
+  ) async {
+    final vm = Fixture(phase: BridgePhase.target)..webhook = '';
+    await mount(tester, vm, size: const Size(760, 540));
+    final draft = Fixture().webhook;
+    await tester.enterText(find.byType(TextField), draft);
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('代理设置'));
+    await tap(tester, find.text('HTTP'));
+    await tap(tester, find.text('保存'));
+    expect(vm.proxy.mode, ProxyMode.http);
+    expect(vm.phase, BridgePhase.target);
+    expect(vm.webhook, isEmpty);
+    await tap(tester, find.text('下一步'));
+    expect(vm.webhook, draft);
+    await tap(tester, find.text('代理设置'));
+    await tap(tester, find.text('SOCKS5'));
+    await tap(tester, find.text('保存'));
+    expect(vm.proxy.mode, ProxyMode.socks5);
+    expect(vm.phase, BridgePhase.scope);
+    await tap(tester, find.text('开始提醒'));
+    expect(vm.running, isFalse);
+    expect(vm.tests, 0);
+  });
+
+  testWidgets('awake preference never guarantees uninterrupted delivery', (
+    tester,
+  ) async {
+    final vm = Fixture()
+      ..status = BridgeStatus.online
+      ..issue = '防休眠未生效，请检查系统电源策略';
+    await mount(tester, vm);
+    expect(find.text(vm.issue), findsOneWidget);
+    final warning = find.textContaining('系统休眠或断网会中断提醒');
+    expect(warning, findsOneWidget);
+    await tap(tester, find.text('提醒期间申请防休眠'));
+    expect(vm.keepAwake, isFalse);
+    expect(warning, findsOneWidget);
+    await tap(tester, find.text('停止提醒'));
+    expect(warning, findsNothing);
   });
 
   testWidgets('proxy port validation and opt-in connection protection', (

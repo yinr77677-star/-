@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'contract.dart';
+import '../application/contract.dart';
 
 class BridgeScope extends InheritedNotifier<BridgePresenter> {
   const BridgeScope({

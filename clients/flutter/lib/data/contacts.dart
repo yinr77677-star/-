@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import '../ui/contract.dart';
+import '../domain/models.dart';
 import 'engine.dart';
 
 /// Only the account and request that initiated a load may consume a page.

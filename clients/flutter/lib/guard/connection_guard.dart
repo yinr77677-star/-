@@ -134,6 +134,35 @@ final class ConnectionGuard extends ChangeNotifier {
 
   void start({Map<String, dynamic>? proxy}) {
     stop();
+    _setRoute(proxy);
+    _active = true;
+    _lastSignal = _clock();
+    if (automatic) {
+      _timer = Timer.periodic(const Duration(seconds: 1), (_) => tick());
+    }
+    tick();
+  }
+
+  /// Invalidate work targeting the previous controller. Keep the original
+  /// incident and warning state so a proxy change cannot duplicate alerts.
+  void updateRoute(Map<String, dynamic>? proxy) {
+    if (!_active) return;
+    _paused = false;
+    _cancelRound();
+    _seen = null;
+    _incident?.original = null;
+    _incident?.switched = false;
+    _incident?.nextRound = _clock() + 15;
+    _lastSignal = _clock();
+    _nextLookup = 0;
+    _latency = null;
+    _node = '未识别';
+    _retryAt = null;
+    _setRoute(proxy);
+  }
+
+  void _setRoute(Map<String, dynamic>? proxy) {
+    _port = null;
     final host = proxy?['addr'];
     final port = proxy?['port'];
     if (host is String &&
@@ -143,12 +172,6 @@ final class ConnectionGuard extends ChangeNotifier {
         port <= 65535) {
       _port = port;
     }
-    _active = true;
-    _lastSignal = _clock();
-    if (automatic) {
-      _timer = Timer.periodic(const Duration(seconds: 1), (_) => tick());
-    }
-    tick();
   }
 
   void stop() {

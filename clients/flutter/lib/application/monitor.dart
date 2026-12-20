@@ -60,7 +60,37 @@ extension _MonitorFlow on BridgeViewModel {
     );
   }
 
-  Future<void> _start() async {
+  // Detect a changed system endpoint even while the old worker is retrying.
+  // Never turn a failed lookup into an accidental direct connection.
+  Future<void> _checkProxy(Timer timer) async {
+    if (_checkingProxy || !timer.isActive || !running || _closing) return;
+    _checkingProxy = true;
+    try {
+      final next = await _resolve(proxy);
+      if (!timer.isActive || mapEquals(_route, next)) return;
+      await _lifecycle.run(() async {
+        if (!timer.isActive || _closing || !running) return;
+        _route = next;
+        _guard.updateRoute(next);
+        _record('系统代理已变更，正在重新连接');
+        await _pauseWorker();
+        try {
+          await _restartWorker();
+        } catch (_) {
+          _guard.workerExited();
+        }
+      });
+    } catch (_) {
+      if (timer.isActive && !_closing && issue.isEmpty) {
+        issue = '无法识别系统代理，请检查代理设置。';
+        _changed();
+      }
+    } finally {
+      _checkingProxy = false;
+    }
+  }
+
+  Future<void> _start({({Packet? route})? resolved}) async {
     if (_closing ||
         _account == null ||
         _keys == null ||
@@ -68,9 +98,9 @@ extension _MonitorFlow on BridgeViewModel {
         (phase != BridgePhase.panel && phase != BridgePhase.scope)) {
       throw const EngineFailure('config');
     }
-    final route = await _resolve(proxy);
-    if (_closing) return;
     if (running) await _stop();
+    final route = resolved == null ? await _resolve(proxy) : resolved.route;
+    if (_closing) return;
     await _pauseWorker();
     _route = route;
     _prefs.confirmed = true;
@@ -92,6 +122,9 @@ extension _MonitorFlow on BridgeViewModel {
       if (protection.desktop) unawaited(_permission());
       _guard.start(proxy: route);
       await _restartWorker();
+      if (running && !_closing && proxy.mode == ProxyMode.automatic) {
+        _proxyTimer = Timer.periodic(proxyRefreshInterval, _checkProxy);
+      }
       _record('开始消息提醒');
     } catch (_) {
       await _stop();
@@ -101,6 +134,7 @@ extension _MonitorFlow on BridgeViewModel {
 
   Future<void> _stop({bool preserveIntent = false}) async {
     final wasRunning = running;
+    _proxyTimer?.cancel();
     running = false;
     _status = BridgeStatus.stopped;
     _guard.stop();
@@ -171,6 +205,7 @@ extension _MonitorFlow on BridgeViewModel {
 
   void _terminal(String code) {
     final expired = code == 'auth';
+    _proxyTimer?.cancel();
     running = false;
     _prefs.resume = false;
     _status = BridgeStatus.failed;

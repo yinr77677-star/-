@@ -1,11 +1,14 @@
 import 'dart:async';
+
+import 'package:flutter/foundation.dart' show mapEquals;
+
 import '../data/engine.dart';
 import '../data/runtime.dart';
 import '../data/repository.dart';
 import '../data/contacts.dart';
 import '../desktop/desktop.dart';
 import '../guard/connection_guard.dart';
-import '../ui/contract.dart';
+import 'contract.dart';
 import 'channel.dart';
 
 part 'account.dart';
@@ -22,6 +25,7 @@ final class BridgeViewModel extends BridgePresenter {
     required ProxyController controller,
     required Future<void> Function() onQuit,
     Future<bool> Function()? hasNetwork,
+    this.proxyRefreshInterval = const Duration(seconds: 6),
     Future<Packet?> Function() detectProxy = detectSystemProxy,
   }) : _repository = repository,
        _loadKeys = loadKeys,
@@ -70,6 +74,9 @@ final class BridgeViewModel extends BridgePresenter {
   }
 
   Timer? _dayTimer;
+  final Duration proxyRefreshInterval;
+  Timer? _proxyTimer;
+  bool _checkingProxy = false;
   @override
   BridgePhase phase = BridgePhase.loading;
   BridgeStatus _status = BridgeStatus.stopped;
@@ -160,6 +167,7 @@ final class BridgeViewModel extends BridgePresenter {
     phase = webhook.isEmpty
         ? BridgePhase.target
         : (_prefs.confirmed ? BridgePhase.panel : BridgePhase.scope);
+    _proxyTimer?.cancel();
     _dayTimer?.cancel();
     _dayTimer = Timer.periodic(const Duration(minutes: 1), (_) {
       final day = _prefs.day;
@@ -275,35 +283,52 @@ final class BridgeViewModel extends BridgePresenter {
   @override
   Future<void> saveProxy(ProxyConfig value) => _action(
     () => _lifecycle.run(() async {
-      await _resolve(value);
+      final route = await _resolve(value);
       await _repository.writeProxy(value);
       proxy = value;
       if (running) {
-        await _start();
+        await _start(resolved: (route: route));
       } else if (phase == BridgePhase.login) {
-        await _beginLogin();
+        await _beginLogin(resolved: (route: route));
       }
     }),
   );
 
   @override
-  Future<void> saveProtection(GuardConfig value) => _action(() async {
-    if (!const [15, 30, 60, 120].contains(value.delay)) {
-      throw const FormatException();
-    }
-    _prefs.guard = value;
-    _configure();
-    if (!value.group) await _tasks.cancel('alert');
-    if (value.desktop) await _permission();
-    await _persist();
-  });
+  Future<void> saveProtection(GuardConfig value) => _action(
+    () => _lifecycle.run(() async {
+      if (!const [15, 30, 60, 120].contains(value.delay)) {
+        throw const FormatException();
+      }
+      final account = _account;
+      if (account == null) throw const EngineFailure('auth');
+      // Commit the opt-in before permitting any alert or shared proxy write.
+      await _writes.run(() async {
+        final proposed = Preferences.fromJson(_prefs.toJson())..guard = value;
+        await _repository.writeState(account.session.id, proposed);
+        _prefs.guard = value;
+      });
+      _configure();
+      if (!value.group) await _tasks.cancel('alert');
+      if (value.desktop) await _permission();
+    }),
+  );
 
   @override
   Future<void> setFilterMuted(bool value) => _action(
     () => _lifecycle.run(() async {
+      if (_prefs.muted == value) return;
+      final resume = running;
+      // An old worker must never continue sending under a less strict policy.
+      if (resume) await _stop();
       _prefs.muted = value;
-      await _persist();
-      if (running) await _start();
+      try {
+        await _persist();
+      } catch (_) {
+        _prefs.muted = !value;
+        rethrow;
+      }
+      if (resume) await _start();
     }),
   );
 
@@ -387,6 +412,7 @@ final class BridgeViewModel extends BridgePresenter {
     _closing = true;
     _passwordFinished();
     _guard.stop();
+    _proxyTimer?.cancel();
     _dayTimer?.cancel();
     _contacts?.cancel();
     await Future.wait([_tasks.cancelAll(), _pauseWorker()]);
@@ -400,6 +426,7 @@ final class BridgeViewModel extends BridgePresenter {
   void dispose() {
     _closing = true;
     _passwordFinished();
+    _proxyTimer?.cancel();
     _dayTimer?.cancel();
     _guard.removeListener(_changed);
     _guard.dispose();

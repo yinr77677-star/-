@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'bridge_scene.dart';
 import 'common.dart';
 import 'contacts.dart';
-import 'contract.dart';
+import '../application/contract.dart';
 import 'journal.dart';
 import 'settings.dart';
 
@@ -81,7 +81,7 @@ class _DashboardState extends State<Dashboard> with ViewAction {
           busy ? null : (v) => perform(() => vm.setLaunchOnLogin(v)),
         ),
         PreferenceRow(
-          '提醒期间防止休眠',
+          '提醒期间申请防休眠',
           vm.keepAwake,
           busy ? null : (v) => perform(() => vm.setKeepAwake(v)),
         ),
@@ -233,11 +233,7 @@ class _Overview extends StatelessWidget {
         ),
         const SizedBox(height: 7),
         Text(
-          vm.running
-              ? vm.keepAwake
-                    ? '提醒期间允许熄屏，保持联网即可。'
-                    : '请保持电脑联网并避免系统休眠。'
-              : '开始后，仅向群内发送隐私提醒。',
+          vm.running ? '可以熄屏，系统休眠或断网会中断提醒。' : '开始后，仅向群内发送隐私提醒。',
           style: context.secondaryText,
         ),
       ],

@@ -10,7 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:message_bridge/ui/bridge_app.dart';
-import 'package:message_bridge/ui/contract.dart';
+import 'package:message_bridge/application/contract.dart';
 
 import 'fixture.dart';
 

@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import '../desktop/desktop.dart' show KeyValueStore;
-import '../ui/contract.dart';
+import '../domain/models.dart';
 import 'engine.dart';
 
 const defaultProtection = (

@@ -1,20 +1,8 @@
 import 'package:flutter/foundation.dart';
 
-enum BridgePhase { loading, setup, login, target, scope, panel }
+import '../domain/models.dart';
 
-enum BridgeStatus { stopped, connecting, online, retrying, failed }
-
-enum ProxyMode { automatic, direct, http, socks5 }
-
-typedef ProxyConfig = ({ProxyMode mode, String host, int port});
-typedef GuardConfig = ({bool switchNode, bool desktop, bool group, int delay});
-typedef Contact = ({int id, String name});
-typedef JournalItem = ({
-  DateTime time,
-  String title,
-  String detail,
-  bool issue,
-});
+export '../domain/models.dart';
 
 /// UI-facing state. Never expose sessions, application secrets or raw events.
 abstract class BridgePresenter extends ChangeNotifier {

@@ -3,7 +3,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import 'bridge_scene.dart';
 import 'common.dart';
-import 'contract.dart';
+import '../application/contract.dart';
 import 'secret_field.dart';
 import 'settings.dart';
 
@@ -430,6 +430,10 @@ class _ConsentState extends State<_Consent> with ViewAction {
           children: [
             const Expanded(child: _Title('确认提醒范围')),
             TextButton(
+              onPressed: busy ? null : () => showProxy(context),
+              child: const Text('代理设置'),
+            ),
+            TextButton(
               onPressed: busy
                   ? null
                   : () async {
@@ -485,7 +489,7 @@ class _ConsentState extends State<_Consent> with ViewAction {
           busy ? null : (v) => perform(() => vm.setFilterMuted(v)),
         ),
         PreferenceRow(
-          '提醒期间防止休眠，允许熄屏',
+          '提醒期间申请防休眠，允许熄屏',
           vm.keepAwake,
           busy ? null : (v) => perform(() => vm.setKeepAwake(v)),
         ),

@@ -1,4 +1,4 @@
-import 'package:message_bridge/ui/contract.dart';
+import 'package:message_bridge/application/contract.dart';
 
 /// Offline test double. No process, credentials, user filesystem or network.
 class Fixture extends BridgePresenter {
