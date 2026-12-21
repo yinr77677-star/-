@@ -8,7 +8,8 @@
 | --- | --- | --- |
 | 快速验证引擎逻辑 | 已安装 [引擎依赖](../engine/requirements.txt) 的 Python 环境运行 `python3 -I -B scripts/test-engine.py` | 全部通过 |
 | 三端 Flutter 客户端 | 按对应系统运行 `scripts/flutter/desktop.py test`，Mac 也可用 `make test` | Python 测试、Flutter 分析、界面、状态、进程通信及桌面服务测试通过 |
-| 三端安装包 | 同一脚本的 `build` 命令 | 对照 [构建说明](FLUTTER.md) 和 [桌面实测清单](PORTING.md) 分别记录结果 |
+| 三端预览包 | 同一脚本的 `preview` 命令 | 产物带 `-preview` 后缀，应用未内置凭据，无法登录 |
+| 三端授权包 | 发布者准备好[私有构建输入](FLUTTER.md#配置与分发)后运行 `build` | 在无配置文件的干净系统中可进入扫码流程，按[桌面实测清单](PORTING.md)记录结果 |
 | 原 Mac Swift 测试 | `make legacy-test` | 分别检查 arm64、x86_64 的 Python 与 Swift 结果 |
 | 核验原 Swift 交付文件 | `make legacy-macos` 后执行下方检查 | 内置引擎、隐私策略、签名完整性、镜像校验均通过 |
 
@@ -18,6 +19,7 @@
 
 | 测试代码 | 重点 |
 | --- | --- |
+| [test_compile_app.py](../scripts/flutter/test_compile_app.py) 与 [compiled_keys_test.dart](../clients/flutter/test/data/compiled_keys_test.dart) | 私有文件验证、凭据编译和预览模式隔离，使用模拟数据 |
 | [test_bridge.py](../engine/tests/test_bridge.py) | 扫码刷新、密码重试、停止、账号核对、免打扰、受保护内容、名单、Webhook 请求体和错误、告警、心跳与重连 |
 | [test_reminder_events.py](../engine/tests/test_reminder_events.py) | 实际发送者与联系人标记的区别，群聊、频道、匿名身份 |
 | [main.swift](../clients/macos/Tests/main.swift) 与 [FavoriteDataTests.swift](../clients/macos/Tests/FavoriteDataTests.swift) | 代理和 URL 校验、密码显隐、日志脱敏、统计跨日、名单筛选与数据校验 |

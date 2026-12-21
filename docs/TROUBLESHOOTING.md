@@ -2,7 +2,14 @@
 
 ## Flutter 桌面版
 
-先用 `flutter doctor -v` 检查当前目标，按[开发指南](FLUTTER.md)复现。启动时「等待应用配置」说明还没有有效的应用配置。公开预览包有意留空。若引擎无法启动，请确认运行的是脚本打出的完整客户端，调试时需同时设置两个绝对路径。Linux 密钥环或桌面服务缺失时请在已登录的桌面会话中检查 Secret Service、D-Bus 和系统托盘。Windows 构建失败先检查 Visual Studio C++、Inno Setup、PowerShell 7 和 Python 3.13 x64。
+先用 `flutter doctor -v` 检查当前目标，按[开发指南](FLUTTER.md)复现。
+
+| 现象 | 排查步骤 |
+| --- | --- |
+| 安装后只看到「开发预览版」，无法扫码 | 检查文件名是否带 `-preview`。请向发布者索取授权安装包。安装后的应用不会读取 `Application.json`，用户无需提供应用密钥。 |
+| 调试程序提示缺少应用凭据 | 在仓库根目录使用 `scripts/flutter/desktop.py run`。直接执行 `flutter run` 时还需 [指定编译参数与引擎路径](FLUTTER.md#直接使用-flutter-run)。改动后退出调试并完整重新编译。 |
+| `run` 或 `build` 校验失败 | 发布者核对[私有 JSON 的路径及格式](FLUTTER.md#配置与分发)，检查 `MESSAGEBRIDGE_CONFIG` 是否指向预期文件。只验证打包流程时先取消此变量，再使用 `preview`。 |
+| 引擎或桌面服务无法启动 | 确认安装的是完整客户端。Linux 检查桌面会话、Secret Service、D-Bus 和系统托盘。Windows 检查 Visual Studio C++、Inno Setup、PowerShell 7 和 Python 3.13 x64。 |
 
 ## 原 Swift 客户端
 

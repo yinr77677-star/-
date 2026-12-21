@@ -16,7 +16,7 @@ extension _AccountFlow on BridgeViewModel {
         : resolved.route;
     if (_closing) return;
     await _channel.start(
-      {'cmd': 'login', ..._keys!.fields, 'proxy': proxy},
+      {'cmd': 'login', ..._keys.fields, 'proxy': proxy},
       _loginEvent,
       () {
         qrUrl = null;

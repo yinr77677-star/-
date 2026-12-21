@@ -221,7 +221,7 @@ class _Fixture {
     final model = BridgeViewModel(
       repository: repository,
       engine: engine,
-      loadKeys: () async => configured ? AppKeys(1, '0' * 32) : null,
+      keys: configured ? AppKeys(1, '0' * 32) : null,
       desktop: desktop,
       controller: controller,
       detectProxy: () async {
@@ -333,8 +333,11 @@ void main() {
 
   test('missing keys show setup without starting the engine', () async {
     final f = _Fixture();
+    // Even corrupt user settings must not redirect a preview build to a retry.
+    f.preferences.values['proxy'] = 'invalid';
     final vm = await f.open(configured: false);
     expect(vm.phase, BridgePhase.setup);
+    expect(vm.issue, isEmpty);
     expect(f.engine.workers, isEmpty);
     expect(f.vault.values, isEmpty);
   });

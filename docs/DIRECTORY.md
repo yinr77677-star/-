@@ -56,11 +56,11 @@ MessageBridge/
 
 | 位置 | 维护内容 |
 | --- | --- |
-| `main.dart` | 构造并注入依赖、首个窗口、托盘回调、退出流程和 `--check-engine` 自检 |
+| `main.dart` | 构造并注入依赖、首个窗口、托盘回调、退出流程、`--check-credentials` 和 `--check-engine` 自检 |
 | `domain/models.dart` | 阶段、状态、代理、保护选项、联系人、日志记录，使用纯 Dart 类型 |
 | `application/contract.dart`、`bridge_view_model.dart` | 页面读写接口、数据绑定、设置、初始化和关闭 |
 | `application/account.dart`、`monitor.dart`、`channel.dart` | 登录与注销、特别关注、监听生命周期、统计、串行操作及进程替换 |
-| `data/runtime.dart`、`engine.dart`、`contacts.dart`、`repository.dart` | 定位内置引擎、读写 JSON 行、分页组装、校验和保存设置 |
+| `data/runtime.dart`、`engine.dart`、`contacts.dart`、`repository.dart` | 校验编译期凭据、定位内置引擎、读写 JSON 行、分页组装和保存设置 |
 | `guard/connection_guard.dart`、`guard_alerts.dart`、`mihomo_controller.dart` | 心跳和退避、告警去重、离线恢复、候选测速与回退 |
 | `desktop/desktop.dart`、`native.dart`、`power.dart`、`proxy.dart`、`single_instance.dart`、`storage.dart` | 窗口、托盘、通知、登录自启、防休眠、系统代理、单实例和本地存储 |
 | `ui/bridge_app.dart`、`onboarding.dart`、`dashboard.dart` | 中文主题、扫码、机器人设置、范围确认和主面板 |
@@ -68,12 +68,14 @@ MessageBridge/
 | [pubspec.yaml](../clients/flutter/pubspec.yaml)、`pubspec.lock`、`analysis_options.yaml` | 包名、资源、依赖范围、锁定版本和静态分析规则 |
 | [test](../clients/flutter/test/) | 按 application、data、desktop、guard、ui 分组。`ui/preview.dart` 用演示数据渲染图片 |
 | [macos](../clients/flutter/macos/)、[windows](../clients/flutter/windows/)、[linux](../clients/flutter/linux/) | Xcode、Visual Studio/CMake、GTK/CMake 宿主和系统图标 |
-| [desktop.py](../scripts/flutter/desktop.py) | 准备环境、检查源码、运行测试，委派给当前目标脚本 |
+| [desktop.py](../scripts/flutter/desktop.py) | 按 `test`、`preview`、`run`、`build` 准备环境，执行测试或调用对应平台脚本 |
+| [test_compile_app.py](../scripts/flutter/test_compile_app.py) | 用虚构数据验证编译期凭据校验和预览模式隔离 |
 | [macos.sh](../scripts/flutter/macos.sh) | 组合双架构 Flutter、两套 Python 运行时、临时签名和 DMG |
 | [windows.ps1](../scripts/flutter/windows.ps1) · [setup.iss](../scripts/flutter/setup.iss) | x64 应用、运行库与 Inno Setup 安装器 |
 | [linux.sh](../scripts/flutter/linux.sh) | Ubuntu amd64 应用、桌面入口与 DEB |
-| [package_engine.py](../scripts/flutter/package_engine.py)、[requirements.txt](../scripts/flutter/requirements.txt)、[inject.py](../scripts/flutter/inject.py) | Windows/Linux 引擎和固定依赖，三端共用的可选应用配置校验 |
-| [flutter-desktop.yml](../.github/workflows/flutter-desktop.yml) | 原生构建矩阵、锁定依赖、自动化测试和无凭据制品 |
+| [compile_app.py](../scripts/flutter/compile_app.py) | 三端共用的编译入口，校验私有配置并在编译时传入 Dart 常量 |
+| [package_engine.py](../scripts/flutter/package_engine.py)、[requirements.txt](../scripts/flutter/requirements.txt) | Windows/Linux 引擎和固定依赖 |
+| [flutter-desktop.yml](../.github/workflows/flutter-desktop.yml) | 原生构建矩阵、锁定依赖、自动化测试和无凭据的 `-preview` 制品 |
 | [legacy.mk](../scripts/macos/legacy.mk) | 原 Swift 构建和测试，Flutter 在 Mac 复用其中的引擎准备步骤 |
 
 ## 共享引擎与测试
@@ -150,7 +152,7 @@ MessageBridge/
 
 ## 构建产生的目录
 
-- `clients/flutter/.dart_tool/` 和 `clients/flutter/build/` 是 Flutter 工具生成的依赖元数据与中间产物。
+- `clients/flutter/.dart_tool/` 和 `clients/flutter/build/` 是 Flutter 工具生成的依赖元数据与中间产物。私有构建后可能含应用凭据，不要对外分享。
 - `build/flutter/` 保存 Windows 和 Linux 的开发环境与打包临时目录。`dist/flutter/<平台>/` 存放该系统的最终安装包。见 [Flutter 开发指南](FLUTTER.md)。
 - `build/macos/engine-build/` 保存工具、下载缓存、两套 Python、虚拟环境、打包中间文件和许可归档。`runtime/` 在 `build/macos/` 下保存经验证的引擎。
 - `build/macos/dmg/` 保存镜像工具。`build/macos/swift/` 与 `build/macos/tests/` 保存编译缓存和测试可执行文件。

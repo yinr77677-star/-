@@ -1,6 +1,6 @@
 #!/bin/bash
 # Build both packaged workers and the universal Flutter runner on Apple Silicon.
-# Real credentials are optional. No existing installed application is touched.
+# Only explicit previews can omit application credentials. No existing installed application is touched.
 set -euo pipefail
 umask 022
 cd "$(dirname "$0")/../.."
@@ -9,8 +9,8 @@ client="$root/clients/flutter"
 runtime="$root/build/macos/runtime"
 out="$root/dist/flutter/macos"
 version=$(cat VERSION)
-config=${MESSAGEBRIDGE_CONFIG:-}
-unset MESSAGEBRIDGE_CONFIG
+suffix=""
+if [[ "${MB_PREVIEW_ONLY:-}" == 1 ]]; then suffix="-preview"; fi
 fail() { printf '%s\n' "$*" >&2; exit 1; }
 
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "VERSION 应为三段数字。"
@@ -20,8 +20,8 @@ command -v flutter >/dev/null || fail "找不到 Flutter SDK。"
 for dir in "$root/dist" "$root/dist/flutter" "$out"; do
     [[ ! -L "$dir" ]] || fail "拒绝写入符号链接目录 $dir"
 done
-app="$out/消息桥.app"
-image="$out/消息桥-$version-macOS.dmg"
+app="$out/消息桥$suffix.app"
+image="$out/消息桥-$version-macOS$suffix.dmg"
 [[ ! -L "$app" && ! -L "$image" && ! -d "$image" ]] || fail "请核对输出位置。"
 
 make setup
@@ -31,7 +31,7 @@ bash scripts/macos/build-engine.sh
     # Keep this setting local to the invocation. Release normally builds both
     # architectures. Reject a thin output even if Xcode overrides the options.
     FLUTTER_MACOS_ARM64_ONLY=false FLUTTER_XCODE_ARCHS="arm64 x86_64" \
-    FLUTTER_XCODE_ONLY_ACTIVE_ARCH=NO flutter build macos --release
+    FLUTTER_XCODE_ONLY_ACTIVE_ARCH=NO python3 -I -B "$root/scripts/flutter/compile_app.py" build macos
 )
 
 sourceApp="$client/build/macos/Build/Products/Release/message_bridge.app"
@@ -47,7 +47,7 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-bundle="$stage/消息桥.app"
+bundle="$stage/消息桥$suffix.app"
 contents="$bundle/Contents"
 resources="$contents/Resources/MessageBridge"
 engine="$resources/engine"
@@ -75,12 +75,7 @@ mkdir -p "$engine"
 for cpu in arm64 x86_64; do
     /usr/bin/ditto --norsrc --noextattr --noacl "$runtime/$cpu" "$engine/$cpu"
 done
-if [[ -n "$config" ]]; then
-    MESSAGEBRIDGE_CONFIG="$config" python3 -I -B scripts/flutter/inject.py "$resources"
-    [[ -f "$resources/Application.json" ]] || fail "未能注入授权配置。"
-else
-    [[ ! -e "$resources/Application.json" ]] || fail "普通构建不能包含应用凭据。"
-fi
+[[ ! -e "$resources/Application.json" ]] || fail "禁止携带独立凭据文件。"
 find "$engine" -type f -print0 | while IFS= read -r -d '' path; do
     if [[ "$(/usr/bin/file -b "$path")" == Mach-O* ]]; then
         if ! /usr/bin/codesign --verify --strict "$path" 2>/dev/null; then
@@ -101,6 +96,7 @@ done
 # Probe the actual staged binaries, with a deliberately invalid controller
 # command that is rejected before opening any configuration file or socket.
 for cpu in arm64 x86_64; do
+    python3 -I -B scripts/flutter/compile_app.py verify "$contents/MacOS/$executable" --arch "$cpu"
     python3 -I -B scripts/macos/verify-engine.py "$engine/$cpu" "$cpu"
     result=$(printf '%s\n' '{"op":"invalid"}' | /usr/bin/arch "-$cpu" "$engine/$cpu/bridge" --controller)
     [[ "$result" == '{"ok":false,"reason":"unavailable"}' ]] || fail "控制器离线自检失败。"

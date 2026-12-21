@@ -16,7 +16,7 @@
 首次在 Mac、Windows PowerShell 或 Linux 终端执行以下命令。本页协作示例基于 Flutter 分支。历史归档只包含当时的项目。
 
 ```sh
-git clone --branch feature/flutter-desktop https://github.com/yinr77677-star/MessageBridge.git MessageBridge
+git clone --branch flutter-cross-platform https://github.com/yinr77677-star/MessageBridge.git MessageBridge
 cd MessageBridge
 git status -sb
 git tag --list
@@ -26,8 +26,8 @@ git tag --list
 
 ```sh
 git fetch origin --tags
-git checkout feature/flutter-desktop
-git pull --ff-only origin feature/flutter-desktop
+git checkout flutter-cross-platform
+git pull --ff-only origin flutter-cross-platform
 ```
 
 第一次开发时只执行对应平台的一条命令。已存在的本地分支去掉 `-b`。如果远程分支已有进度，先用 `git fetch origin`，再用 `git checkout --track origin/feature/windows` 或相应的 Linux 分支接着做。

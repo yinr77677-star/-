@@ -3,18 +3,20 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 [[ "$(uname -s)-$(uname -m)" == Linux-x86_64 ]] || { echo 'Linux x86_64 required'; exit 1; }
 version=$(cat VERSION)
-config=${MESSAGEBRIDGE_CONFIG:-}
-unset MESSAGEBRIDGE_CONFIG
+suffix=""
+if [[ "${MB_PREVIEW_ONLY:-}" == 1 ]]; then suffix="-preview"; fi
 mkdir -p dist/flutter/linux
 stage=$(mktemp -d "$PWD/dist/flutter/linux/.stage.XXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
-(cd clients/flutter && flutter build linux --release)
+python3 -I -B scripts/flutter/compile_app.py build linux
 root="$stage/pkg"
 app="$root/opt/messagebridge"
 mkdir -p "$app" "$root"/{DEBIAN,usr/share/applications,usr/share/icons/hicolor/256x256/apps}
 cp -a clients/flutter/build/linux/x64/release/bundle/. "$app/"
-MESSAGEBRIDGE_CONFIG="$config" python3 scripts/flutter/package_engine.py "$app/MessageBridge"
+python3 -I -B scripts/flutter/package_engine.py "$app/MessageBridge"
 test -x "$app/message_bridge"
+test ! -e "$app/MessageBridge/Application.json"
+python3 -I -B scripts/flutter/compile_app.py verify "$app/message_bridge"
 install -m644 clients/flutter/assets/icon.png "$root/usr/share/icons/hicolor/256x256/apps/app.messagebridge.desktop.png"
 cat > "$root/usr/share/applications/app.messagebridge.desktop.desktop" <<'DESKTOP'
 [Desktop Entry]
@@ -43,7 +45,7 @@ if ldd "$app/message_bridge" | grep -q 'not found'; then echo "Missing shared li
 if [[ -n "${GITHUB_ACTIONS:-}" ]]; then
   timeout 90s xvfb-run -a dbus-run-session -- "$app/message_bridge" --check-engine
 fi
-deb="dist/flutter/linux/消息桥-$version-linux-amd64.deb"
+deb="dist/flutter/linux/消息桥-$version-linux-amd64$suffix.deb"
 dpkg-deb --root-owner-group --build "$root" "$stage/package.deb"
 dpkg-deb --info "$stage/package.deb"
 mv "$stage/package.deb" "$deb"

@@ -29,13 +29,24 @@ Future<void> tap(WidgetTester tester, Finder target) async {
 }
 
 void main() {
-  testWidgets('Missing config offers retry and QR is not exposed as text', (
+  testWidgets(
+    'developer preview never asks users to provide application keys',
+    (tester) async {
+      await mount(tester, Fixture(phase: BridgePhase.setup));
+      expect(find.text('开发预览版'), findsOneWidget);
+      expect(find.textContaining('无需自行配置'), findsOneWidget);
+      expect(find.text('重新检查'), findsNothing);
+      expect(find.text('重试'), findsNothing);
+      expect(find.byType(TextField), findsNothing);
+      expect(find.byType(QrImageView), findsNothing);
+    },
+  );
+
+  testWidgets('retry after a storage failure and keep QR tokens off screen', (
     tester,
   ) async {
-    final vm = Fixture(phase: BridgePhase.setup);
-    await mount(tester, vm);
-    expect(find.text('等待应用配置'), findsOneWidget);
-    await tap(tester, find.text('重新检查'));
+    await mount(tester, Fixture(phase: BridgePhase.setup)..issue = '请解锁系统安全存储');
+    await tap(tester, find.text('重试'));
     expect(find.byType(QrImageView), findsOneWidget);
     expect(find.textContaining('token='), findsNothing);
   });
@@ -65,7 +76,7 @@ void main() {
       final vm = Fixture(phase: BridgePhase.setup)..issue = '请解锁系统安全存储';
       await mount(tester, vm);
       expect(find.text('请解锁系统安全存储'), findsOneWidget);
-      expect(find.textContaining('未配置应用凭据'), findsNothing);
+      expect(find.textContaining('开发预览版'), findsNothing);
       vm.qrUrl = null;
       vm.issue = '';
       vm.note = '正在请求二维码';

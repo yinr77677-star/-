@@ -1,11 +1,13 @@
 .DEFAULT_GOAL := help
 .NOTPARALLEL:
-.PHONY: help build release test macos windows linux check test-engine setup doctor clean guide trial dmg legacy-macos legacy-test
+.PHONY: help build release run preview test macos windows linux check test-engine setup doctor clean guide trial dmg legacy-macos legacy-test
 PYTHON ?= python3
 
 help:
 	@echo "消息桥 · Flutter Desktop"
-	@echo "  make build            测试并打包当前操作系统的 Flutter 客户端"
+	@echo "  make build            测试并打包含应用凭据的 Flutter 客户端"
+	@echo "  make run              用发布者本地配置启动 Flutter 调试"
+	@echo "  make preview          构建无凭据开发预览包"
 	@echo "  make test             运行 Python 测试、Dart 分析及 Flutter 测试"
 	@echo "  make macos/windows/linux 在相应系统打包（Windows 也可用 py -3.13 scripts/flutter/desktop.py）"
 	@echo "  make check            检查源码中的敏感文件与配置"
@@ -16,8 +18,8 @@ help:
 build release:
 	@"$(PYTHON)" scripts/flutter/desktop.py build
 
-test:
-	@"$(PYTHON)" scripts/flutter/desktop.py test
+test run preview:
+	@"$(PYTHON)" scripts/flutter/desktop.py $@
 
 macos windows linux:
 	@"$(PYTHON)" scripts/flutter/desktop.py build --target $@

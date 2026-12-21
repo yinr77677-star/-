@@ -9,9 +9,11 @@ import sys
 import venv
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+# Also support isolated invocation with python -I.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from compile_app import CONFIG, PREVIEW, ROOT, TARGET, compile_flutter, publisher_keys
+
 CLIENT = ROOT / "clients/flutter"
-TARGET = {"darwin": "macos", "win32": "windows", "linux": "linux"}.get(sys.platform)
 
 
 def run(*args, directory=ROOT, env=None):
@@ -38,13 +40,20 @@ def interpreter():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["test", "build"], nargs="?", default="build")
+    parser.add_argument(
+        "mode", choices=["test", "run", "build", "preview"], nargs="?", default="build"
+    )
     parser.add_argument(
         "--target", choices=["macos", "linux", "windows"], default=TARGET
     )
     args = parser.parse_args()
     if not TARGET or args.target != TARGET:
         raise SystemExit("Use a native host for the requested platform.")
+    os.environ.pop(PREVIEW, None)
+    if args.mode == "preview":
+        os.environ[PREVIEW] = "1"
+    if args.mode != "test":
+        publisher_keys(os.environ)
     flutter = shutil.which("flutter")
     if not flutter and os.getenv("FLUTTER_ROOT"):
         location = Path(os.environ["FLUTTER_ROOT"]) / "bin"
@@ -52,15 +61,25 @@ def main():
         flutter = shutil.which("flutter")
     if not flutter:
         raise SystemExit("Flutter is missing from PATH. See docs/FLUTTER.md.")
-    if TARGET == "macos" and args.mode == "build":
+    if TARGET == "macos" and args.mode != "test":
         run("xcodebuild", "-version")
-    if TARGET == "windows" and args.mode == "build" and not shutil.which("pwsh"):
+    if (
+        TARGET == "windows"
+        and args.mode in ("build", "preview")
+        and not shutil.which("pwsh")
+    ):
         raise SystemExit("PowerShell 7 is required.")
     run(sys.executable, "-X", "utf8", "-I", "-B", "scripts/check-repo.py")
-    config = os.environ.pop("MESSAGEBRIDGE_CONFIG", None)
+    config = os.environ.pop(CONFIG, None)
     python = interpreter()
-    run(python, "-I", "-B", "scripts/test-engine.py")
     run(flutter, "pub", "get", "--enforce-lockfile", directory=CLIENT)
+    if args.mode == "run":
+        if config:
+            os.environ[CONFIG] = config
+        compile_flutter(TARGET, debug=True, python=python)
+        return
+    run(python, "-I", "-B", "scripts/flutter/test_compile_app.py")
+    run(python, "-I", "-B", "scripts/test-engine.py")
     run(flutter, "analyze", "--no-pub", directory=CLIENT)
     env = dict(os.environ, MB_TEST_PYTHON=str(python))
     run(
@@ -70,7 +89,7 @@ def main():
         return
     env = dict(os.environ)
     if config:
-        env["MESSAGEBRIDGE_CONFIG"] = config
+        env[CONFIG] = config
     if TARGET != "macos":
         env["PATH"] = str(python.parent) + os.pathsep + env["PATH"]
     if TARGET == "windows":

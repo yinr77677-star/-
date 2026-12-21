@@ -20,7 +20,7 @@ final class BridgeViewModel extends BridgePresenter {
   BridgeViewModel({
     required BridgeRepository repository,
     required Engine engine,
-    required Future<AppKeys?> Function() loadKeys,
+    required AppKeys? keys,
     required DesktopServices desktop,
     required ProxyController controller,
     required Future<void> Function() onQuit,
@@ -28,7 +28,7 @@ final class BridgeViewModel extends BridgePresenter {
     this.proxyRefreshInterval = const Duration(seconds: 6),
     Future<Packet?> Function() detectProxy = detectSystemProxy,
   }) : _repository = repository,
-       _loadKeys = loadKeys,
+       _keys = keys,
        _desktop = desktop,
        _channel = AccountChannel(engine),
        _tasks = EngineTasks(engine),
@@ -49,7 +49,7 @@ final class BridgeViewModel extends BridgePresenter {
   }
   final BridgeRepository _repository;
   final DesktopServices _desktop;
-  final Future<AppKeys?> Function() _loadKeys;
+  final AppKeys? _keys;
   final Future<Packet?> Function() _detectProxy;
   final Future<void> Function() _exit;
   final AccountChannel _channel;
@@ -57,7 +57,6 @@ final class BridgeViewModel extends BridgePresenter {
   final _writes = SerialQueue();
   final _lifecycle = SerialQueue();
   late final ConnectionGuard _guard;
-  AppKeys? _keys;
   AccountData? _account;
   Preferences _prefs = Preferences();
   Packet? _route;
@@ -134,18 +133,17 @@ final class BridgeViewModel extends BridgePresenter {
     issue = '';
     _changed();
     try {
-      _keys = await _loadKeys();
+      if (_keys == null) {
+        phase = BridgePhase.setup;
+        _changed();
+        return;
+      }
       try {
         launchOnLogin = await _desktop.getAutoStart();
       } catch (_) {
         launchOnLogin = false;
       }
       proxy = await _repository.loadProxy();
-      if (_keys == null) {
-        phase = BridgePhase.setup;
-        _changed();
-        return;
-      }
       final saved = await _repository.restore();
       if (saved == null) {
         await _beginLogin();
@@ -155,7 +153,7 @@ final class BridgeViewModel extends BridgePresenter {
       }
     } catch (e) {
       if (phase == BridgePhase.loading) phase = BridgePhase.setup;
-      _report(e, '无法恢复本机设置，请检查配置文件和系统安全存储。');
+      _report(e, '无法恢复本机设置，请检查系统安全存储。');
     }
   });
 
@@ -221,7 +219,7 @@ final class BridgeViewModel extends BridgePresenter {
     issue = switch (error) {
       EngineFailure(code: 'webhook') => '机器人地址无效或请求被拒绝，请核对后重试。',
       EngineFailure(code: 'missing') => '未找到消息引擎，请检查安装包。',
-      EngineFailure(code: 'config') => '应用配置有误，请检查应用凭据和账号。',
+      EngineFailure(code: 'config') => '应用或账号验证失败，请重新登录或联系发布者。',
       EngineFailure(code: 'network') => '连接失败，请检查网络与代理。',
       EngineFailure(code: 'proxy') => '无法连接代理，请检查代理软件和端口。',
       EngineFailure(code: 'auth') => '登录已失效，请重新扫码。',
@@ -274,7 +272,7 @@ final class BridgeViewModel extends BridgePresenter {
     if (_keys == null) throw const EngineFailure('config');
     await _tasks.execute({
       'cmd': 'probe',
-      ..._keys!.fields,
+      ..._keys.fields,
       'proxy': await _resolve(value),
     }, 'probed');
     _note = '代理连接正常';

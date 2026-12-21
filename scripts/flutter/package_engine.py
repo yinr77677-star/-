@@ -9,7 +9,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from inject import ROOT, inject
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def verify(exe: Path):
@@ -149,7 +149,6 @@ def build(target: Path):
             raise SystemExit("Unexpected file in worker output")
     notices(target)
     verify(target / "engine" / ("bridge.exe" if os.name == "nt" else "bridge"))
-    inject(target)
 
 
 if __name__ == "__main__":

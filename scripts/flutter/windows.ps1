@@ -55,21 +55,17 @@ $version = (Get-Content -LiteralPath (Join-Path $root 'VERSION') -Raw).Trim()
 if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid VERSION.' }
 $iscc = Find-InnoCompiler
 $crt = Find-Redistributable
-$flutter = (Get-Command flutter -CommandType Application | Select-Object -First 1).Source
 $python = (Get-Command python -CommandType Application | Select-Object -First 1).Source
 $destination = Join-Path $root 'dist\flutter\windows'
 $stem = "消息桥-$version-Windows-x64-Setup"
+if ($env:MB_PREVIEW_ONLY -eq '1') { $stem += '-preview' }
 $stage = Join-Path $root ('build\flutter\stage-' + [guid]::NewGuid().ToString('N'))
 $app = Join-Path $stage 'app'
 New-Item -ItemType Directory -Path $app -Force | Out-Null
 try {
-    Push-Location -LiteralPath $client
-    try {
-        & $flutter build windows --release --no-pub "--build-name=$version"
-        if ($LASTEXITCODE -ne 0) { throw 'Flutter build failed.' }
-    } finally {
-        Pop-Location
-    }
+    $compiler = Join-Path $PSScriptRoot 'compile_app.py'
+    & $python -I -B $compiler build windows
+    if ($LASTEXITCODE -ne 0) { throw 'Flutter build failed.' }
 
     # Stage only application outputs. Do not include old engine directories,
     # provisioning files, symbols, development settings or build logs.
@@ -101,6 +97,12 @@ try {
     if (-not (Test-Path -LiteralPath (Join-Path $app 'MessageBridge\engine\bridge.exe') -PathType Leaf)) {
         throw 'Missing Windows engine.'
     }
+
+    if (Test-Path -LiteralPath (Join-Path $app 'MessageBridge\Application.json')) {
+        throw 'An external application configuration must not be bundled.'
+    }
+    & $python -I -B $compiler verify (Join-Path $app 'message_bridge.exe')
+    if ($LASTEXITCODE -ne 0) { throw 'Compiled application credential check failed.' }
 
     # Start the staged x64 app with no account/tray activity. Fails the
     # build on missing plugin DLLs, bad AOT assets, or incompatible workers.

@@ -1,7 +1,7 @@
 name: Flutter Desktop
 on:
   push:
-    branches: [feature/flutter-desktop]
+    branches: [feature/flutter-desktop, flutter-cross-platform]
     paths-ignore: ['**.md', 'docs/**', 'prompts/**']
   workflow_dispatch:
 permissions:
@@ -30,6 +30,7 @@ jobs:
     env:
       FLUTTER_SUPPRESS_ANALYTICS: 'true'
       PYTHONUTF8: '1'
+      MB_PREVIEW_ONLY: '1'
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -67,6 +68,8 @@ jobs:
       - name: Engine prerequisites
         if: runner.os == 'macOS'
         run: python -m pip install -r engine/requirements.txt
+      - name: Compiler configuration tests
+        run: python -I -B scripts/flutter/test_compile_app.py
       - name: Engine offline tests
         run: python -I -B scripts/test-engine.py
       - name: Flutter dependencies
@@ -95,8 +98,8 @@ jobs:
       - name: Upload unconfigured preview installer
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: messagebridge-${{ matrix.platform }}-${{ github.sha }}
-          path: dist/flutter/${{ matrix.platform }}/*.${{ matrix.ext }}
+          name: messagebridge-${{ matrix.platform }}-preview-${{ github.sha }}
+          path: dist/flutter/${{ matrix.platform }}/*-preview.${{ matrix.ext }}
           if-no-files-found: error
           retention-days: 7
           compression-level: 0

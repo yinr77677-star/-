@@ -203,21 +203,23 @@ class _SetupState extends State<_Setup> with ViewAction {
           size: 54,
         ),
         const SizedBox(height: 18),
-        _Title(vm.issue.isEmpty ? '等待应用配置' : '请检查本机设置'),
+        _Title(vm.issue.isEmpty ? '开发预览版' : '请检查本机设置'),
         const SizedBox(height: 12),
         if (vm.issue.isEmpty)
           Text(
-            '这是未配置应用凭据的开发包。请联系发布者获取已配置的安装包，或按构建指南安装本机测试配置。',
+            '此版本未内置有效的应用凭据，无法扫码登录。请向发布者获取试用版，无需自行配置。',
             style: context.secondaryText,
             textAlign: TextAlign.center,
+          )
+        else ...[
+          MessageLine(error.isNotEmpty ? error : vm.issue),
+          const SizedBox(height: 18),
+          FilledButton.icon(
+            icon: const Icon(Icons.refresh_rounded),
+            onPressed: busy ? null : () => perform(vm.initialize),
+            label: Text(busy ? '重试中…' : '重试'),
           ),
-        MessageLine(error.isNotEmpty ? error : vm.issue),
-        const SizedBox(height: 18),
-        FilledButton.icon(
-          icon: const Icon(Icons.refresh_rounded),
-          onPressed: busy ? null : () => perform(vm.initialize),
-          label: Text(busy ? '检查中…' : '重新检查'),
-        ),
+        ],
         const SizedBox(height: 24),
         Text('消息桥 1.0.6 · Flutter 预览版', style: context.type.bodySmall),
       ],

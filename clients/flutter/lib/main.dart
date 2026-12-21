@@ -15,6 +15,11 @@ import 'ui/bridge_app.dart';
 import 'application/contract.dart';
 
 Future<void> main(List<String> arguments) async {
+  // Offline packaging probe. Check the same compiled value used to log in
+  // without reading the user's profile or starting a worker.
+  if (arguments.length == 1 && arguments.first == '--check-credentials') {
+    exit(AppKeys.compiled == null ? 3 : 0);
+  }
   WidgetsFlutterBinding.ensureInitialized();
   final runtime = AppRuntime();
   // Installer smoke test only. No tray, credentials, network or instance lock.
@@ -59,7 +64,7 @@ Future<void> main(List<String> arguments) async {
   model = BridgeViewModel(
     repository: BridgeRepository(SecureStore(), PreferenceStore()),
     engine: PipeEngine(runtime.command),
-    loadKeys: runtime.keys,
+    keys: AppKeys.compiled,
     desktop: desktop,
     controller: MihomoController(runtime.command),
     onQuit: quit,
